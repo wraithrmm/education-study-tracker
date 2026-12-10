@@ -1,21 +1,26 @@
 # Homework — set it, hand it in, mark it, log it
 
-Companion to `block-kinds.md` and `timetable.md`. Homework is the Wednesday paper's bank and
-marking without its sitting: the questions come from the bank and are met once; the marks land
-as a `check` attempt per subject; the record is the tracker. What differs is the shape of the
-work — on paper, by hand, over a weekend, handed in as photographs — and that is exactly the
-part a timed test cannot hold. So a homework is a test row in `mode: "homework"`, and it never
-passes through `open`.
+Companion to `block-kinds.md` and `timetable.md`. Homework is the Wednesday paper without its
+timer: the questions come from the bank and are met once; she answers them on the sheet's page
+at `/exam/<id>`, in an answer box under each question (with a working box in maths and computer
+science) that saves as she types; the marks land as a `check` attempt per subject; the record is
+the tracker. What differs from a sitting is the shape of the work: no Start and no clock, the
+questions visible from the day the sheet is set, as many sit-downs as she likes before the due
+date, and her own **Hand in** to close it. So a homework is a test row in `mode: "homework"`,
+and it never passes through `open`: `ready` is "set" and `closed` is "handed in".
 
-Setting runs **in the parent's project only**. Doing the sheet is hers, in her **Homework
-project**: `homework-session` opens every conversation there on the sheet that is out, stays with
-her while she works on paper, and logs the sit-down. **Marking happens there too, at hand-in**
-(parent decision, 10 Dec 2026): she uploads a photo of every page in that chat, presses Handed
-in, and `homework-session` marks the sheet from the photographs in the same conversation, by
-"Marking from the photographs" below. The parent does not mark, and the photographs do not go
-through him. The parent's side keeps two jobs: a daily scheduled task ("Mark Paige's homework")
-adjudicates every sheet marked that day and marks any sheet whose photographs reached the parent
-by email instead; and this project can mark a sheet from photographs pasted into its chat.
+Parent decisions, 10 Dec 2026: homework is answered in the exam system, not on paper, and it is
+marked without delay and not by him. Setting runs **in the parent's project only**. Doing the
+sheet is hers: she types into the sheet, and her **Homework project** (`homework-session`) opens
+every conversation on the sheet that is out, stays with her while she works, and **marks the
+sheet in the same conversation the moment she hands it in**, by "Marking" below. The parent's
+side keeps two jobs: a daily scheduled task ("Mark Paige's homework") marks any sheet that was
+handed in and not marked, and adjudicates every marked sheet the same day; and this project can
+do either by hand.
+
+A sheet can still be set **on paper** (`on_paper: true`) when the parent asks for handwritten
+work: no boxes, done by hand, marked from photographs of her pages. Every sheet handed in before
+10 Dec 2026 is one of those. "A sheet set on paper" below has the differences.
 
 Every lesson skill names a `set` sheet in its first message (`timetable.md`, "Opening"), and
 `exam-practice-session` Mode C points her at it when she asks in the exam project. Neither marks
@@ -39,18 +44,20 @@ out.
    `tracker_get_state` (the first ref is the one the mark lands on), a stable `client_key`
    (`maths-A9-hw-20261011-1`) and the tag `hw:<due_on>`. Write to the
    `exam-question-generator` checklist (`references/question-checklist.md` there): no diagrams,
-   restricted Markdown, marks that match the scheme. Do not reuse anything vetted and waiting
+   restricted Markdown, marks that match the scheme, and an answer that can be **typed** — a
+   table as rows of text, maths as lines of working. Do not reuse anything vetted and waiting
    in the bank for the Wednesday paper unless the parent says so — a question is met once, and
    the build counts on what is vetted.
 2. **Vet them.** `tracker_exam_update_question(id, action: "vet", note)` for each.
 3. **Set the sheet.** `tracker_exam_schedule_test(mode: "homework", name, scheduled_for: <today>,
    due_on, duration_minutes: <the guide>, instructions, sections: [{ subject, question_ids,
-   minutes_guide }], note)`. No `block_key`. The **instructions are read by her on the sheet**,
-   so unlike a paper they may say why: one plain sentence on what the week showed, then the
-   rules (on paper, by hand; no calculator or notes; about N minutes with a visible timer; every
-   line of working; the safe first line if one looks hard), then "when you are done, open your
-   Homework project, upload a photo of every page there and press Handed in: it is marked
-   straight away". Name it for the topic: `Straight lines: weekend homework`.
+   minutes_guide }], note)`. No `block_key`, and no `on_paper` unless the parent asked for a
+   handwritten sheet. The **instructions are read by her on the sheet**, so unlike a paper they
+   may say why: one plain sentence on what the week showed, then the rules (type your answers
+   into the sheet, they save as you type; no calculator or notes; about N minutes with a visible
+   timer; every line of working in the Working box; the safe first line if one looks hard), then
+   "when you are done, press Hand in at the bottom: it is marked straight away". Name it for the
+   topic: `Straight lines: weekend homework`.
 4. **Read it back.** `tracker_exam_get_test(id, include_bank: true)` — the sheet as she will see
    it, with the schemes.
 5. **Tell the parent** the link (`/exam/<id>`), the due date, the marks, and one line per
@@ -62,64 +69,81 @@ Nothing is pasted into a chat she can read; the sheet is on the page.
 
 ## Handing in
 
-She photographs every page, uploads the photographs in her Homework project and presses
-**Handed in** on the sheet. `homework-session` checks the pages (readable, every question
-accounted for) before she presses it, records the hand-in itself with
-`tracker_exam_update_test(id, action: "hand_in")` if the press did not register, and marks the
-sheet in that conversation. A sheet handed in with no photographs uploaded stays `READY FOR
-MARKING`: her next Homework conversation opens by asking for them. Photographs that reach the
-parent instead (emailed, or pasted into the tracker chat) are marked on the parent's side by the
-same steps.
+She presses **Hand in** at the bottom of the sheet. The page asks her to confirm, saves what is
+in the boxes, and closes the sheet: from then the boxes are shut and what she typed is the
+record. `homework-session` asks for her say-so first, checks with `tracker_exam_list_tests` that
+the sheet shows handed in, and records the hand-in itself with `tracker_exam_update_test(id,
+action: "hand_in")` only if she says she pressed it and it did not register. Nobody hands a
+sheet in before she says it is finished.
 
 `tracker_today` lists every sheet out (and on a Saturday that is most of what it says);
 `tracker_exam_list_tests(mode: "homework")` shows set, handed in and marked, with `OVERDUE` and
-`READY FOR MARKING`.
+`READY FOR MARKING`. While a sheet is set, `tracker_exam_get_test` shows its questions and
+neither her answers so far nor (without `include_bank`) its schemes.
 
 **The sit-down is a session of its own.** When she does the sheet with her Homework project
 open, `homework-session` logs one session for the subject: the day, the minutes by the clock,
-how many questions she says are written, any method it taught on a different example, and
+how many questions she says are answered, any method it taught on a different example, and
 whether it was handed in. No `block_key`, no status move, and nothing about whether an answer is
 right. A sit-down that stops before hand-in is logged with `unfinished` naming the sheet, so it
 leads that subject's review queue until a later sit-down or the marking session resolves it.
 
-## Marking from the photographs
+## Marking
 
 The same five steps wherever the marking runs: in her Homework project at hand-in
 (`homework-session`), in the daily scheduled task, or in the parent's chat. In her project the
 schemes and model answers are for marking only and are never shown to her; what she is told is
 the marks and the `student_feedback` lines.
 
-1. `tracker_exam_get_test(id)` on a handed-in sheet returns every question with its scheme
-   beside it. The parent's side may pass `include_bank: true` for a sheet still `set` whose
-   photographs have arrived; her project never does, and hands the sheet in first.
-2. Read her pages. Mark each question against its scheme in the subject marker's convention
+1. `tracker_exam_get_test(id)` on a handed-in sheet returns every question with what she typed,
+   her working, the time the page measured on it, which boxes are blank, and the scheme beside
+   it. A sheet still `set` is not marked: `tracker_exam_mark_test` refuses it, because her
+   answers may not be finished.
+2. Mark each question against its scheme in the subject marker's convention
    (`gcse-maths-marker` for M/A/B marks and follow-through; the English and CS markers for
    theirs). The marks are for the lines, as the sheet told her: credit method marks that are
-   written, and say in the note which line was missing when one was.
-3. `tracker_exam_mark_test(id, handed_in_on: <the day she did it, if the sheet is still set>,
-   marks: [{ question_id, score, answer: "<what she wrote, transcribed>", note: "<why the marks
-   went that way, loss=none|knowledge|technique|not_attempted>", student_feedback: "<topic and
-   method hint; never the answer>", not_attempted: true|false }], note: "<the sheet as a whole:
-   minutes by her timer if she said, pages, anything to carry>")`. Every question in one call;
-   `not_attempted` wherever nothing was tried; `answer` short and faithful, the way the attempt
-   page should show it.
+   typed in the Working box, and say in the note which line was missing when one was. Typed
+   maths is read for what it means (`x^2`, `3/4`, `sqrt(2)`); nothing is lost for how it was
+   typed.
+3. `tracker_exam_mark_test(id, marks: [{ question_id, score, note: "<why the marks went that
+   way, loss=none|knowledge|technique|not_attempted>", student_feedback: "<topic and method
+   hint; never the answer>", not_attempted: true|false }], note: "<the sheet as a whole:
+   sit-downs, anything to carry>")`. Every question in one call. **No `answer` field**: what she
+   typed is the record, and the service refuses a transcription over it. An empty box is
+   counted as a blank by the service; `not_attempted` is for a typed non-attempt ("skip",
+   "idk").
 4. The reply names one attempt per subject (`homework #<id>`, dated the hand-in day). Then
    **one `tracker_log_session` per subject** with a `review`: one `updates[]` entry per first
    ref with evidence `homework #<id> Q<label>: <score>/<max>, loss=… — <what happened>` and its
    `retrieval_outcome`; **no `block_key`, no `duration_minutes`** (the attempt is the record;
-   the hours are hers at the weekend); no status move except a `notstarted` ref she answered on,
+   the hours are the sit-downs'); no status move except a `notstarted` ref she answered on,
    under the parent rule. **No `exam-skills` session**: a homework is not a timed sitting. If
    `tracker_review_queue(subject)` shows an UNFINISHED item naming this sheet (left by a
    `homework-session` sit-down that stopped before hand-in), pass `resolves: [<that session's
-   id>]` on this call: the marked sheet is what closes it. Never guess at handwriting to give or
-   to deny a mark: a question that cannot be read is photographed again before the sheet is
-   marked, and a sheet is never part-marked. Where a sit-down logged a method
+   id>]` on this call: the marked sheet is what closes it. Where a sit-down logged a method
    taught on a different example for a question, say so in that question's marker `note`, so
-   the Friday adjudication can see that the question had help beside it.
+   the adjudication can see that the question had help beside it.
 5. Read back `tracker_exam_get_test(id)` and `tracker_history(subject, weeks: 1)`. In her
    project, tell her the marks and the feedback lines; on the parent's side, tell the parent the
    marks and what the sheet showed against the brief it was set for. Her marks and the feedback
    lines are on the sheet either way.
+
+## A sheet set on paper
+
+`on_paper: true` at step 3 of setting (or `tracker_exam_update_test(id, action: "edit", fields:
+{ on_paper: true })` on a set sheet nobody has typed into) gives the older shape: the page shows
+the questions with a tick each, she works by hand, presses **Handed in** and uploads a
+photograph of every page in her Homework project, where it is marked. The list and the sheet's
+head say `on paper`. The marking steps are the same, with three differences:
+
+- The marker reads her pages. Each mark carries `answer`, a short and faithful transcription of
+  what she wrote, and `not_attempted` wherever nothing was tried: on paper there is no empty box
+  for the service to count.
+- Never guess at handwriting to give or to deny a mark: a question that cannot be read is
+  photographed again before the sheet is marked, and a sheet is never part-marked.
+- The parent's side may mark a paper sheet still `set` once its photographs have arrived:
+  `tracker_exam_get_test(id, include_bank: true)`, then `tracker_exam_mark_test(id,
+  handed_in_on: <the day she did it>, …)`, which hands it in and marks it in one call.
 
 ## Adjudicating
 

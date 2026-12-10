@@ -202,21 +202,24 @@ code alone.
 ### Setting and marking homework
 
 A loose end the week left on a taught topic can be set as **homework**: four to six bank
-questions on a sheet at `/exam/<id>`, done on paper over a weekend, handed in as photographs and
-marked from them **in her Homework project at hand-in** (`homework-session`; parent decision
-10 Dec 2026: the parent does not mark). It is the Wednesday paper's bank and marking without the
-sitting — `tracker_exam_schedule_test(mode: "homework", due_on, …)`, then
-`tracker_exam_mark_test` from the photographs, then one subject session per sheet with no
-`block_key`, no `duration_minutes` and no `exam-skills` session. `references/homework.md` has
+questions on a sheet at `/exam/<id>`, where she types her answers into a box under each
+question, in her own time before the due date, and presses Hand in. It is marked from what she
+typed **in her Homework project at hand-in** (`homework-session`; parent decisions 10 Dec 2026:
+homework is answered in the exam system, and the parent does not mark). It is the Wednesday
+paper's bank and marking without the timer — `tracker_exam_schedule_test(mode: "homework",
+due_on, …)`, then once she has handed it in `tracker_exam_get_test` and
+`tracker_exam_mark_test`, then one subject session per sheet with no `block_key`, no
+`duration_minutes` and no `exam-skills` session. `on_paper: true` sets a handwritten sheet
+marked from photographs instead, only when the parent asks for one. `references/homework.md` has
 the five calls to set one, the marking shape, and how it is adjudicated: under the paper table
 above, with evidence lines beginning `adjudicated homework #<id> Q<label>:`. `tracker_today`
 and the `HOMEWORK` block of `tracker_week_report` say what is out, overdue, or ready for marking.
-She does the sheet in her own Homework project, where `homework-session` opens on it, logs the
-sit-down and marks it from the photographs she uploads there; a sit-down that stopped before
+She does the sheet with her own Homework project open, where `homework-session` opens on it,
+logs the sit-down and marks it the moment it is handed in; a sit-down that stopped before
 hand-in leaves an UNFINISHED item that the marking session resolves. This project sets the
-sheets, adjudicates the marked ones (the daily "Mark Paige's homework" task does it the same
-day; the Friday review picks up anything it missed), and marks a sheet itself only when the
-photographs arrive here or by email instead.
+sheets and adjudicates the marked ones (the daily "Mark Paige's homework" task does both the
+marking of anything handed in and left unmarked, and the adjudication, the same day; the Friday
+review picks up anything it missed).
 
 ### Where the bar sits depends on how the subject is marked
 

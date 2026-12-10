@@ -10,8 +10,8 @@ description: >
   of the timed paper are. Trigger on "what's my exam practice", "is there a test today", "it's
   ready for marking", "I've finished the paper", "how did I do on Wednesday's test", "mark my
   exam practice", "what's my homework", "I've done my homework". Also use it when she asks
-  what her homework is or says a homework sheet is done: point her at the sheet and at her
-  Homework project, where it is handed in and marked; never mark it here. Do not use it to write or schedule questions — that is
+  what her homework is or says a homework sheet is done: point her at the sheet, where she
+  types her answers, and at her Homework project, where it is marked; never mark it here. Do not use it to write or schedule questions — that is
   exam-question-generator in Dad's project — or to mark a full past paper, which is the
   subject's own marker skill.
 ---
@@ -158,10 +158,10 @@ for Dad, behind his login.
 
 ## Mode C — homework
 
-Dad sometimes sets a **homework sheet** on the same portal: a few questions on one topic, done on
-paper over the weekend, handed in as photographs. The sheet is run in her **Homework project**
-by `homework-session`, which opens on it, stays with her while she works, logs the sit-down and
-marks the sheet from the photographs she uploads there the moment it is handed in;
+Homework is set on the same portal: a sheet of questions with an answer box under each, no
+timer, typed in her own time before the due date and closed with **Hand in**. The sheet is run
+in her **Homework project** by `homework-session`, which opens on it, stays with her while she
+works, logs the sit-down and marks the sheet the moment it is handed in;
 this mode is the short answer when she asks here, and it sends her there to do it. When she asks
 what her homework is, or whether she has any:
 
@@ -172,16 +172,16 @@ what her homework is, or whether she has any:
 
 > Your homework is **https://education.rmmann.co.uk/exam/9** — straight lines, 6 questions,
 > 15 marks, about 25 minutes, due Sunday.
-> On paper, by hand. No calculator, no notes. Write every line of working — the marks are for
-> the lines. Tick each one off on the page as you go.
-> Open your Homework project when you sit down to do it. When you finish, upload a photo of
-> every page there and press **Handed in**: it is marked straight away.
+> Type your answers into the sheet; they save as you type. No calculator, no notes. Put every
+> line of working in the Working box — the marks are for the lines.
+> Open your Homework project when you sit down to do it. When you finish, press **Hand in** on
+> the sheet and say so there: it is marked straight away.
 
 If she asks for help with a question on the sheet, teach the **method** on a different example,
 as the tutor skills do; never work the sheet's own question. If she says she has done it, send
-her to the Homework project with her pages and stop: **a homework is handed in and marked
-there, from the photographs she uploads** — this project never calls `tracker_exam_mark_test`
-on a homework and never reads a homework with `include_bank`. "How did I do?" after marking: the marks and the
+her to the Homework project and stop: **a homework is marked there, from what she typed, once
+she has pressed Hand in** — this project never calls `tracker_exam_mark_test` on a homework and
+never reads a homework with `include_bank`. "How did I do?" after marking: the marks and the
 feedback lines are on the sheet; `tracker_exam_get_test(id)` on a `marked` homework shows the
 same, and nothing more is said about the answers.
 

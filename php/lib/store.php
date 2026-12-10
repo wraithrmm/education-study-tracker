@@ -495,7 +495,7 @@ final class Store
      * copy of the record, so every step checks the current shape rather than
      * assuming it.
      */
-    private const SCHEMA_VERSION = 17;
+    private const SCHEMA_VERSION = 18;
 
     private function migrate(): void
     {
@@ -558,6 +558,19 @@ final class Store
                    PRIMARY KEY (subject_slug, number)
                  )"
             );
+            return;
+        }
+        if ($v === 18) {
+            // Typed homework: the sheet takes her answers in boxes, like a
+            // sitting without the timer, and is marked from what she typed.
+            // `typed` off is the older shape, a sheet done on paper and
+            // marked from photographs. Sheets already handed in or marked
+            // were done on paper and stay that way; sheets still out get
+            // their boxes, since nothing has been handed in for them yet.
+            if (!$this->hasColumn('exam_tests', 'typed')) {
+                $this->db->exec('ALTER TABLE exam_tests ADD COLUMN typed INTEGER NOT NULL DEFAULT 0');
+            }
+            $this->db->exec("UPDATE exam_tests SET typed = 1 WHERE mode = 'homework' AND status = 'ready'");
             return;
         }
         if ($v === 16) {
@@ -944,7 +957,8 @@ final class Store
                note             TEXT,
                created_at       TEXT    NOT NULL DEFAULT (datetime('now')),
                mode             TEXT    NOT NULL DEFAULT 'sitting' " . exam_check_sql('mode', EXAM_MODES) . ",
-               due_on           TEXT
+               due_on           TEXT,
+               typed            INTEGER NOT NULL DEFAULT 0
              )"
         );
         $this->db->exec('CREATE INDEX IF NOT EXISTS idx_exam_tests_date ON exam_tests(scheduled_for)');
@@ -6313,8 +6327,8 @@ final class Store
     // attempt per subject so every existing report reads it unchanged.
     //
     // A homework is the same row in its other mode: shown from the day it is
-    // set, done on paper, handed in (ready → closed, never open), marked from
-    // the photographs into the same attempts.
+    // set, answered in boxes on the page (or on paper, with `typed` off),
+    // handed in (ready → closed, never open), marked into the same attempts.
 
     private function hydrateExamQuestion(array $r): array
     {
@@ -6440,13 +6454,16 @@ final class Store
                 throw new InvalidArgumentException("mode must be one of " . implode(', ', EXAM_MODES));
             }
             $st = $this->db->prepare(
-                'INSERT INTO exam_tests (name, scheduled_for, block_key, duration_minutes, instructions, status, note, created_at, mode, due_on)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO exam_tests (name, scheduled_for, block_key, duration_minutes, instructions, status, note, created_at, mode, due_on, typed)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $st->execute([
                 $t['name'], $t['scheduled_for'], $t['block_key'] ?? null, (int) $t['duration_minutes'],
                 $t['instructions'] ?? null, 'ready', $t['note'] ?? null, tt_now_utc(),
                 $mode, $mode === 'homework' ? ($t['due_on'] ?? $t['scheduled_for']) : null,
+                // A homework is typed unless it is set on paper; the column
+                // means nothing for a sitting, which is always typed.
+                (int) ($mode === 'homework' && ($t['typed'] ?? true)),
             ]);
             $id = (int) $this->db->lastInsertId();
             $ins = $this->db->prepare(
@@ -6470,7 +6487,7 @@ final class Store
      */
     public function updateExamTest(int $id, array $fields): void
     {
-        $allowed = ['name', 'scheduled_for', 'block_key', 'duration_minutes', 'instructions', 'note', 'deadline_at', 'due_on'];
+        $allowed = ['name', 'scheduled_for', 'block_key', 'duration_minutes', 'instructions', 'note', 'deadline_at', 'due_on', 'typed'];
         $sets = [];
         $vals = [];
         foreach ($fields as $col => $val) {
@@ -6566,6 +6583,7 @@ final class Store
         $r['duration_minutes'] = (int) $r['duration_minutes'];
         $r['mode']             = (string) ($r['mode'] ?? 'sitting');
         $r['due_on']           = $r['due_on'] ?? null;
+        $r['typed']            = (int) ($r['typed'] ?? 0) === 1;
         return $r;
     }
 
@@ -6611,9 +6629,11 @@ final class Store
             $q['position'] = (int) $r['position'];
             $q['answer']   = $answers[$q['id']] ?? null;
             if (!isset($sections[$section])) {
-                // The section carries the mode, so exam_section_totals()
-                // counts a homework's blanks the marker's way.
-                $sections[$section] = ['subject' => $section, 'minutes_guide' => $guide, 'mode' => $t['mode'], 'questions' => []];
+                // The section carries the mode and whether the work was on
+                // paper, so exam_section_totals() counts a paper sheet's
+                // blanks the marker's way and a typed one's from the boxes.
+                $sections[$section] = ['subject' => $section, 'minutes_guide' => $guide, 'mode' => $t['mode'],
+                    'on_paper' => exam_on_paper($t), 'questions' => []];
             }
             $sections[$section]['questions'][] = $q;
         }
@@ -6743,8 +6763,8 @@ final class Store
 
     /**
      * Homework: ready → closed, by her from the page or by the parent, at
-     * now or at a stated local date (the parent marking on Monday a sheet
-     * done on Saturday). Idempotent: a homework already handed in is
+     * now or at a stated local date (a paper sheet done on Saturday whose
+     * photographs arrive on Monday). From then her answer boxes are shut. Idempotent: a homework already handed in is
      * returned as it is. A sitting never comes through here.
      */
     public function handInHomework(int $id, string $by, ?string $onDate = null): array

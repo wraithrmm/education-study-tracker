@@ -126,24 +126,27 @@ function mcp_exam_tools(array $readOnly, array $write, array $isoDate, array $su
             'title' => 'Build a timed test, or set a homework, from vetted questions',
             'description' =>
                 "Creates one test for a date from vetted questions in subject sections. In its default mode, 'sitting', it is the timed paper: one duration, one timer, 'ready' and hidden until she presses Start on the portal. "
-                . "In mode 'homework' it is a sheet: the questions show on /exam/{id} from scheduled_for (the day it is set), she does it on paper by due_on, photographs the pages and hands them in, and the parent marks from the photographs with tracker_exam_mark_test. No timer, no answer boxes.\n\n"
+                . "In mode 'homework' it is a sheet: the questions show on /exam/{id} from scheduled_for (the day it is set), each with an answer box (and a working box in maths and computer science) that saves as she types. No timer and no Start: she does it in as many sit-downs as she likes by due_on, presses Hand in, and it is marked from what she typed with tracker_exam_get_test then tracker_exam_mark_test. "
+                . "on_paper: true sets the older kind of sheet instead: no boxes, done by hand, marked from photographs of her pages. Use it only when the parent asks for a handwritten sheet.\n\n"
                 . "USE WHEN: the parent's exam-question project is building the week's Wednesday paper (sitting), or the parent's tracker project is setting homework on a topic the week showed up (homework). "
                 . "Sections are in the order given; every question must be vetted, belong to its section's subject and be unused (a question is met once, in a paper or a homework, never both). "
                 . "Each section's minutes_guide is the time she is advised to give it; for a sitting the guides should add up to the duration less a few minutes' reading time.\n\n"
                 . "Sitting: pass the exam-practice block_key from tracker_get_timetable so the sitting fulfils the block; one ready or open sitting per date; duration " . EXAM_MIN_MINUTES . '-' . EXAM_MAX_MINUTES . " minutes.\n"
                 . "Homework: due_on is required (on or after scheduled_for); duration_minutes is the guide she reads ('about 25 minutes', " . HOMEWORK_MIN_MINUTES . '-' . HOMEWORK_MAX_MINUTES . "); no block_key — homework sits outside the timetable and its marked attempt appears as an extra row on the day she hands it in; one unmarked homework per subject per due date. "
-                . "Instructions are read by her on the sheet, so for a homework they may say why it was set ('On Tuesday the two numbers were getting swapped…'), the rules (on paper, no calculator, every line of working) and what to do when done (photograph every page and hand them in). "
+                . "Instructions are read by her on the sheet, so for a homework they may say why it was set ('On Tuesday the two numbers were getting swapped…'), the rules (type the answers into the sheet, no calculator, no notes, every line of working in the Working box) and what to do when done (press Hand in). "
                 . "Tag each question hw:<due_on> through tracker_exam_update_question so the bank shows what each sheet drew on.\n\n"
-                . 'Args: name, scheduled_for, duration_minutes, sections[] of { subject, question_ids[], minutes_guide? }, optional mode (sitting|homework), due_on (homework), block_key (sitting), instructions, note.',
+                . 'Args: name, scheduled_for, duration_minutes, sections[] of { subject, question_ids[], minutes_guide? }, optional mode (sitting|homework), due_on (homework), on_paper (homework), block_key (sitting), instructions, note.',
             'inputSchema' => [
                 'type'       => 'object',
                 'properties' => [
                     'name'             => ['type' => 'string', 'minLength' => 1, 'maxLength' => 120,
                         'description' => "e.g. 'Exam practice — week 39' or 'Straight lines: weekend homework'"],
                     'mode'             => ['type' => 'string', 'enum' => EXAM_MODES, 'default' => 'sitting',
-                        'description' => 'sitting (timed, on the portal) or homework (on paper, by a due date)'],
+                        'description' => 'sitting (timed, on the portal) or homework (typed into the sheet, no timer, by a due date)'],
                     'scheduled_for'    => $isoDate,
                     'due_on'           => $isoDate,
+                    'on_paper'         => ['type' => 'boolean', 'default' => false,
+                        'description' => 'Homework only: true for a sheet done by hand and marked from photographs. Default false: she types her answers into the sheet.'],
                     'duration_minutes' => ['type' => 'integer', 'minimum' => HOMEWORK_MIN_MINUTES, 'maximum' => HOMEWORK_MAX_MINUTES,
                         'description' => 'Sitting: the timer, ' . EXAM_MIN_MINUTES . '-' . EXAM_MAX_MINUTES . '. Homework: the guide she reads, ' . HOMEWORK_MIN_MINUTES . '-' . HOMEWORK_MAX_MINUTES . '.'],
                     'block_key'        => ['type' => 'integer', 'minimum' => 1],
@@ -181,9 +184,9 @@ function mcp_exam_tools(array $readOnly, array $write, array $isoDate, array $su
                 . "- ready (not started): anything — name, scheduled_for, duration_minutes (" . EXAM_MIN_MINUTES . '-' . EXAM_MAX_MINUTES . "), block_key (null to clear), instructions, note, and sections (the whole new list, validated as in tracker_exam_schedule_test; questions already in this test may stay, questions dropped go back to vetted).\n"
                 . "- open (she is sitting it): name, instructions, note and duration_minutes — the deadline moves to start + the new duration and her page picks it up within 20 seconds. A duration that puts the deadline in the past ends the sitting now.\n"
                 . "- closed or marked: name, instructions and note.\n"
-                . "A homework that is set (ready) may change name, scheduled_for, due_on, duration_minutes (the guide), instructions, note and sections; handed in or marked, name, instructions and note. Its mode cannot change.\n"
+                . "A homework that is set (ready) may change name, scheduled_for, due_on, duration_minutes (the guide), instructions, note, sections and on_paper (true for a handwritten sheet marked from photographs, false for answer boxes on the sheet; switching to paper is refused once she has typed an answer); handed in or marked, name, instructions and note. Its mode cannot change.\n"
                 . "To change a question's own text or mark scheme, use tracker_exam_update_question — that works inside a test too.\n\n"
-                . "action \"hand_in\" is for a homework only: set → handed in, by the parent, when the photographs arrive. Optional fields.handed_in_on dates it (default today). tracker_exam_mark_test hands a set homework in itself, so this is only needed to record the hand-in before marking.\n\n"
+                . "action \"hand_in\" is for a homework only: set → handed in. She normally does this herself with the Hand in button on the sheet; use it when she says she is finished and the sheet still shows set, or for a paper sheet when the photographs arrive. Optional fields.handed_in_on dates it (default today). From then her answer boxes are shut and the sheet can be marked.\n\n"
                 . "action \"cancel\" deletes a test that is not marked, with any answers saved in it. Questions from a paper she never started, or a homework not yet shown to her, go back to vetted; from a paper she started, or a homework shown on or before today, they are retired (she has seen them) unless requeue is true. A marked test cannot be cancelled: its attempts are the record.\n\n"
                 . 'Args: id, action (edit|hand_in|cancel), fields? (for edit, or handed_in_on for hand_in), requeue? (for cancel), note? (why, kept on the record).',
             'inputSchema' => [
@@ -198,6 +201,8 @@ function mcp_exam_tools(array $readOnly, array $write, array $isoDate, array $su
                             'name'             => ['type' => 'string', 'minLength' => 1, 'maxLength' => 120],
                             'scheduled_for'    => $isoDate,
                             'due_on'           => $isoDate,
+                            'on_paper'         => ['type' => 'boolean',
+                                'description' => 'A set homework only: true for a handwritten sheet marked from photographs, false for answer boxes on the sheet.'],
                             'handed_in_on'     => $isoDate,
                             'duration_minutes' => ['type' => 'integer', 'minimum' => HOMEWORK_MIN_MINUTES, 'maximum' => HOMEWORK_MAX_MINUTES],
                             'block_key'        => ['type' => ['integer', 'null'], 'minimum' => 1],
@@ -242,9 +247,9 @@ function mcp_exam_tools(array $readOnly, array $write, array $isoDate, array $su
             'title' => 'Read one test in full',
             'description' =>
                 "One test: its sections and questions, and once it has been sat, every answer she typed, her working, which questions she flagged, how long each took, and which were left blank — with the mark schemes and model answers beside them for marking. "
-                . "For a homework: the sheet as set, and once marked, what the marker transcribed from the photographs with each score.\n\n"
-                . "USE WHEN: the student's exam project has been told the test is ready for marking (status 'closed'), the parent is marking a homework from the photographs, or a marked test is being reviewed. "
-                . "The mark schemes are withheld while the test is 'ready' or 'open' — a sitting in progress must not have its answers in any chat — unless include_bank is true, which is the parent's project checking a paper before the day or marking a homework she has handed in.\n\n"
+                . "For a homework: the sheet as set, and once she has handed it in, every answer and line of working she typed into it, with the schemes beside them. A homework set on paper has no typed answers: once marked it shows what the marker transcribed from the photographs.\n\n"
+                . "USE WHEN: a test or a homework is ready for marking (status 'closed': she pressed Hand in, or the timer ran out), or a marked one is being reviewed. "
+                . "The mark schemes are withheld while the test is 'ready' or 'open' — work in progress must not have its answers in any chat — unless include_bank is true, which is the parent's project checking a paper or a sheet before she has finished it.\n\n"
                 . 'Args: id, optional include_bank.',
             'inputSchema' => [
                 'type'       => 'object',
@@ -262,14 +267,15 @@ function mcp_exam_tools(array $readOnly, array $write, array $isoDate, array $su
             'title' => 'Mark a sat test or a handed-in homework',
             'description' =>
                 "Records a mark, a marker's note and a line of student feedback for every question of a closed test, then writes one ordinary attempt per subject (kind 'check', one paper, every question with its topic ref) so the attempt pages, the per-topic breakdown and the weekly review read the sitting like any other marked work.\n\n"
-                . "USE WHEN: the student's exam project has marked every answer of a closed test against its stored scheme, in the subject's own convention; or the parent's project has marked a homework from the photographs she handed in. "
+                . "USE WHEN: every answer of a closed test, or of a handed-in homework, has been marked against its stored scheme, in the subject's own convention. "
                 . "Every question must be marked in one call; a score may not exceed the question's marks; a blank scores what the scheme says (usually 0) and is counted as a blank. "
                 . "not_attempted declares a non-attempt the portal cannot see — 'skip' or 'idk' typed in a box, or nothing on the page for that question — and it is counted with the blanks. "
                 . "student_feedback is what she will read on the portal: the topic and a method hint, never the answer. note is the marker's and stays parent-side.\n\n"
-                . "Homework: a set homework is handed in by this call (closed by the parent, dated handed_in_on or today); each mark may carry answer, the marker's transcription of what she wrote, which she sees on the page beside her score. "
+                . "Homework: it must be handed in first (her Hand in button, or tracker_exam_update_test action hand_in); her typed answers are the record, so send no answer field for them, and an empty box is a blank. "
+                . "A homework set on paper is the exception: this call hands a set one in (dated handed_in_on or today), and each mark may carry answer, the marker's transcription of what she wrote on the page, which she sees beside her score. "
                 . "The attempt is coded homework #<id> and dated the hand-in day. After the call, log ONE tracker_log_session per subject with a review (one update per ref with the paper evidence line and its retrieval_outcome), NO block_key and NO duration_minutes. No exam-skills session: a homework is not a timed sitting.\n\n"
                 . "Sitting: after this call, log the sessions: one tracker_log_session per subject that had questions, carrying a review, with NO block_key; and one for exam-skills carrying the technique observations, with NO block_key and NO duration_minutes — the sitting itself is already the block's evidence and its hours.\n\n"
-                . 'Args: id, marks[] of { question_id, score, note?, student_feedback?, not_attempted?, answer? (homework) }, optional note for the test, handed_in_on (homework).',
+                . 'Args: id, marks[] of { question_id, score, note?, student_feedback?, not_attempted?, answer? (homework on paper) }, optional note for the test, handed_in_on (homework on paper).',
             'inputSchema' => [
                 'type'       => 'object',
                 'properties' => [
@@ -292,7 +298,7 @@ function mcp_exam_tools(array $readOnly, array $write, array $isoDate, array $su
                                 'not_attempted'    => ['type' => 'boolean', 'default' => false,
                                     'description' => 'Nothing was tried: counted with the blanks'],
                                 'answer'           => ['type' => 'string', 'maxLength' => EXAM_QUESTION_MAX,
-                                    'description' => 'Homework only: what she wrote, read from the photograph'],
+                                    'description' => 'A homework done on paper only: what she wrote, read from the photograph. Never for an answer she typed.'],
                             ],
                             'required'   => ['question_id', 'score'],
                         ],
@@ -346,7 +352,7 @@ function mcp_exam_section_lines(array $test, bool $withAnswers, bool $withScheme
                 . ($q['time_guide_seconds'] ? ', guide ' . (int) round($q['time_guide_seconds'] / 60) . ' min' : '')
                 . ')';
             $lines[] = '  ' . str_replace("\n", "\n  ", trim((string) $q['question_md']));
-            if ($withAnswers && exam_is_homework($test)) {
+            if ($withAnswers && exam_on_paper($test)) {
                 // On paper: there is no typed answer, only what the marker
                 // read off the photograph and whether anything was tried.
                 $a = $q['answer'];
@@ -406,7 +412,7 @@ function mcp_exam_test_head(array $t): array
             . ' · ' . $t['status'] . ' (' . exam_status_word($t) . ')'
             . ' · ' . $t['question_count'] . ' question' . ($t['question_count'] === 1 ? '' : 's')
             . ' · ' . exam_marks_word($t['marks']) . ' · about ' . exam_minutes_word($t['duration_minutes'])
-            . ' · on paper · /exam/' . $t['id']];
+            . ' · ' . (exam_is_typed($t) ? 'typed on the sheet' : 'on paper') . ' · /exam/' . $t['id']];
         if ($t['closed_at']) {
             $lines[] = 'Handed in ' . tt_local((string) $t['closed_at'])[0] . ' by ' . $t['closed_by']
                 . ($t['marked_at'] ? ', marked ' . tt_local((string) $t['marked_at'])[0] : '') . '.';
@@ -792,6 +798,10 @@ function mcp_exam_call(Store $store, string $name, array $a): array
             $note     = mcp_str($a, 'note', false, 0, 500);
             $blockKey = isset($a['block_key']) ? (int) $a['block_key'] : null;
             $dueOn    = mcp_date($a, 'due_on', null);
+            $onPaper  = !empty($a['on_paper']);
+            if ($onPaper && !$homework) {
+                throw new McpError('on_paper is for mode homework; a sitting is always typed on the portal.');
+            }
             if ($homework) {
                 if ($dueOn === null) {
                     throw new McpError('a homework needs due_on (YYYY-MM-DD): the day it is due.');
@@ -826,11 +836,12 @@ function mcp_exam_call(Store $store, string $name, array $a): array
             $rows = exam_labels($clean);
             $id   = $store->addExamTest([
                 'name' => $name, 'scheduled_for' => $date, 'block_key' => $blockKey, 'mode' => $mode, 'due_on' => $dueOn,
-                'duration_minutes' => $duration, 'instructions' => $instr, 'note' => $note,
+                'duration_minutes' => $duration, 'instructions' => $instr, 'note' => $note, 'typed' => !$onPaper,
             ], $rows);
             $lines = [$homework
                 ? "Homework #$id \"$name\" set for $date, due $dueOn: " . count($rows) . ' question' . (count($rows) === 1 ? '' : 's')
-                    . ', ' . exam_marks_word($marks) . ', about ' . exam_minutes_word($duration) . ', on paper.'
+                    . ', ' . exam_marks_word($marks) . ', about ' . exam_minutes_word($duration)
+                    . ($onPaper ? ', on paper.' : ', typed on the sheet.')
                 : "Test #$id \"$name\" scheduled for $date: " . count($rows) . ' question' . (count($rows) === 1 ? '' : 's')
                     . ', ' . exam_marks_word($marks) . ', ' . exam_minutes_word($duration)
                     . ($blockKey ? ", block #$blockKey" : ', no block named') . '.'];
@@ -848,10 +859,14 @@ function mcp_exam_call(Store $store, string $name, array $a): array
             }
             if ($homework) {
                 $lines[] = '';
-                $lines[] = "The sheet is on /exam/$id from $date: the questions in full, the instructions, a tick per question. "
-                    . 'She works on paper, photographs every page and hands them in; the page has a "handed in" button and so do you. '
-                    . "Mark from the photographs with tracker_exam_get_test(id: $id, include_bank: true) then tracker_exam_mark_test. "
-                    . "Tag the questions hw:$dueOn with tracker_exam_update_question (action edit, re-sending each question's tags).";
+                $lines[] = $onPaper
+                    ? "The sheet is on /exam/$id from $date: the questions in full, the instructions, a tick per question. "
+                        . 'She works on paper, presses Handed in and uploads a photograph of every page in her Homework project. '
+                        . "It is marked from the photographs with tracker_exam_get_test(id: $id) then tracker_exam_mark_test. "
+                    : "The sheet is on /exam/$id from $date: the questions in full, the instructions, and an answer box per question "
+                        . '(with a working box in maths and computer science) that saves as she types. No timer: she can stop and come back until she presses Hand in. '
+                        . "Once handed in it is marked from what she typed: tracker_exam_get_test(id: $id), then tracker_exam_mark_test. ";
+                $lines[count($lines) - 1] .= "Tag the questions hw:$dueOn with tracker_exam_update_question (action edit, re-sending each question's tags).";
                 return mcp_text(implode("\n", $lines));
             }
             if ($guides > $duration) {
@@ -892,7 +907,7 @@ function mcp_exam_call(Store $store, string $name, array $a): array
                     "$stamp " . strtolower($what) . " #$id \"{$t['name']}\" cancelled"
                     . ($seen ? ($homework ? ' after she could see it' : ' after she started it') : '') . ($why ? ': ' . $why : ''));
                 return mcp_text("$what #$id \"{$t['name']}\" ({$t['scheduled_for']}, was {$t['status']}) cancelled"
-                    . ($seen && !$homework ? ', with the answers saved in it' : '') . '. '
+                    . ($seen && exam_is_typed($t) ? ', with the answers saved in it' : '') . '. '
                     . count($qids) . ' question' . (count($qids) === 1 ? '' : 's')
                     . ($qids ? ' (#' . implode(', #', $qids) . ')' : '') . ' set to ' . $status
                     . ($requeue ? ' and free to go into another test.' : ' because she has seen them; pass requeue: true to reuse them.'));
@@ -914,7 +929,9 @@ function mcp_exam_call(Store $store, string $name, array $a): array
                     $store->updateExamTest($id, ['note' => trim(($t['note'] ? $t['note'] . "\n" : '') . "$stamp handed in: $why")]);
                 }
                 return mcp_text("Homework #$id \"{$t['name']}\" handed in, dated " . tt_local((string) $row['closed_at'])[0]
-                    . ". Mark it from the photographs: tracker_exam_get_test(id: $id, include_bank: true), then tracker_exam_mark_test.");
+                    . (exam_is_typed($t)
+                        ? ". Her answer boxes are shut. Mark it from what she typed: tracker_exam_get_test(id: $id), then tracker_exam_mark_test."
+                        : ". Mark it from the photographs: tracker_exam_get_test(id: $id), then tracker_exam_mark_test."));
             }
             if ($action !== 'edit') {
                 throw new McpError('action must be edit, hand_in or cancel.');
@@ -926,7 +943,7 @@ function mcp_exam_call(Store $store, string $name, array $a): array
             }
             $byStatus = $homework
                 ? [
-                    'ready'  => ['name', 'scheduled_for', 'due_on', 'duration_minutes', 'instructions', 'note', 'sections'],
+                    'ready'  => ['name', 'scheduled_for', 'due_on', 'duration_minutes', 'instructions', 'note', 'sections', 'on_paper'],
                     'closed' => ['name', 'instructions', 'note'],
                     'marked' => ['name', 'instructions', 'note'],
                 ]
@@ -957,6 +974,21 @@ function mcp_exam_call(Store $store, string $name, array $a): array
             }
             if (array_key_exists('note', $fields)) {
                 $set['note'] = mcp_str($fields, 'note', false, 0, 500);
+            }
+            if (array_key_exists('on_paper', $fields)) {
+                $toPaper = !empty($fields['on_paper']);
+                if ($toPaper && exam_is_typed($t)) {
+                    // Her typed answers would vanish from the page with the
+                    // boxes; a sheet she has started stays the kind it is.
+                    foreach ($store->examTest($id)['sections'] as $sec) {
+                        foreach ($sec['questions'] as $q) {
+                            if ($q['answer'] !== null && (!exam_is_blank($q['answer']['answer']) || !exam_is_blank($q['answer']['working'] ?? null))) {
+                                throw new McpError("homework #$id already has typed answers (Q{$q['label']}), so it cannot be switched to paper. Leave it typed, or cancel it and set a paper sheet.");
+                            }
+                        }
+                    }
+                }
+                $set['typed'] = (int) !$toPaper;
             }
             if (array_key_exists('duration_minutes', $fields)) {
                 $set['duration_minutes'] = (int) ($homework
@@ -1080,7 +1112,10 @@ function mcp_exam_call(Store $store, string $name, array $a): array
                         $t['id'], $t['name'], $t['scheduled_for'], $t['due_on'], exam_status_word($t), $t['question_count'],
                         exam_marks_word($t['marks']), exam_minutes_word($t['duration_minutes']),
                         $t['closed_at'] ? ' · handed in ' . tt_local((string) $t['closed_at'])[0] . ' by ' . $t['closed_by'] : '')
-                        . ($t['status'] === 'closed' ? ' · READY FOR MARKING from the photographs (tracker_exam_get_test include_bank, then tracker_exam_mark_test)' : '')
+                        . (exam_is_typed($t) ? '' : ' · on paper')
+                        . ($t['status'] === 'closed' ? (exam_is_typed($t)
+                            ? ' · READY FOR MARKING from her typed answers (tracker_exam_get_test, then tracker_exam_mark_test)'
+                            : ' · READY FOR MARKING from the photographs (tracker_exam_get_test, then tracker_exam_mark_test)') : '')
                         . ($t['status'] === 'ready' ? " · sheet: /exam/{$t['id']}" . ($t['due_on'] < tt_today() ? ' · OVERDUE' : '') : '');
                     continue;
                 }
@@ -1116,20 +1151,26 @@ function mcp_exam_call(Store $store, string $name, array $a): array
             if (!$sat && !$includeBank) {
                 $lines[] = $homework
                     ? 'The mark schemes are withheld while the homework is out: it is ' . exam_status_word($t) . '. '
-                        . '(The parent\'s project passes include_bank: true to mark it from the photographs.)'
+                        . (exam_is_typed($t)
+                            ? 'They come back with her typed answers once she has pressed Hand in.'
+                            : '(The parent\'s project passes include_bank: true to mark it from the photographs.)')
                     : 'The mark schemes are withheld until the sitting is over: the test is ' . $t['status'] . '. '
                         . '(The parent\'s project may pass include_bank: true to check the paper before the day.)';
             }
             if ($t['status'] === 'closed') {
                 $lines[] = $homework
-                    ? 'READY FOR MARKING: read every page she handed in, mark each question against its scheme in the subject\'s own convention, then call tracker_exam_mark_test with a score, a note, feedback and what she wrote (answer) per question; not_attempted where nothing was tried.'
+                    ? (exam_is_typed($t)
+                        ? 'READY FOR MARKING: mark each typed answer and its working against its scheme in the subject\'s own convention, then call tracker_exam_mark_test with a score, a note and feedback per question. Send no answer field: what she typed is the record. An empty box is a blank; not_attempted where she typed a non-attempt such as "skip".'
+                        : 'READY FOR MARKING: read every page she handed in, mark each question against its scheme in the subject\'s own convention, then call tracker_exam_mark_test with a score, a note, feedback and what she wrote (answer) per question; not_attempted where nothing was tried.')
                     : 'READY FOR MARKING: mark every question against its scheme in the subject\'s own convention, then call tracker_exam_mark_test.';
             }
             if ($homework && $t['status'] === 'ready' && $includeBank) {
-                $lines[] = 'Set and not yet handed in. tracker_exam_mark_test hands it in and marks it in one call once the photographs are here.';
+                $lines[] = exam_is_typed($t)
+                    ? 'Set and not yet handed in. Her answers so far are saved on the sheet and are not shown here; it is marked after she presses Hand in.'
+                    : 'Set and not yet handed in. tracker_exam_mark_test hands it in and marks it in one call once the photographs are here.';
             }
             $lines = array_merge($lines, mcp_exam_section_lines($t, $sat, $withSchemes));
-            if ($sat && !$homework) {
+            if ($sat && exam_is_typed($t)) {
                 $order = [];
                 foreach ($t['sections'] as $s) {
                     foreach ($s['questions'] as $q) {
@@ -1167,9 +1208,14 @@ function mcp_exam_call(Store $store, string $name, array $a): array
             if ($handedOn !== null && $handedOn > tt_today()) {
                 throw new McpError("handed_in_on $handedOn is in the future.");
             }
-            if ($homework && $t['status'] === 'ready') {
-                // The photographs arriving is the hand-in: marking a set
-                // homework closes it first, dated as told or today.
+            $paper = exam_on_paper($t);
+            if ($homework && !$paper && $t['status'] === 'ready') {
+                throw new McpError("homework #$id is still set: she has not pressed Hand in, and her answers may not be finished. "
+                    . 'It is marked once it is handed in — her button on the sheet, or tracker_exam_update_test(action: "hand_in") when she says it is done.');
+            }
+            if ($paper && $t['status'] === 'ready') {
+                // On paper the photographs arriving is the hand-in: marking
+                // a set sheet closes it first, dated as told or today.
                 $t = $store->handInHomework($id, 'parent', $handedOn);
             } elseif ($handedOn !== null && $t['closed_at'] !== null && tt_local((string) $t['closed_at'])[0] !== $handedOn) {
                 throw new McpError("homework #$id was handed in on " . tt_local((string) $t['closed_at'])[0] . "; handed_in_on $handedOn does not match.");
@@ -1212,6 +1258,9 @@ function mcp_exam_call(Store $store, string $name, array $a): array
                 if ($written !== null && !$homework) {
                     throw new McpError("$at.answer: a sitting's answers are what she typed; only a homework takes the marker's transcription.");
                 }
+                if ($written !== null && trim($written) !== '' && !$paper && !exam_is_blank($byQ[$qid]['answer']['answer'] ?? null)) {
+                    throw new McpError("$at.answer: Q{$byQ[$qid]['label']} already has the answer she typed, and that is the record. Leave answer out.");
+                }
                 $marks[$qid] = [
                     'question_id'      => $qid,
                     'score'            => $score,
@@ -1229,7 +1278,7 @@ function mcp_exam_call(Store $store, string $name, array $a): array
 
             $sitDate = exam_sat_date($t);
             $satMin  = $t['sat_minutes'];
-            $result  = $store->transaction(function () use ($store, $t, $marks, $sitDate, $satMin, $testNote, $homework): array {
+            $result  = $store->transaction(function () use ($store, $t, $marks, $sitDate, $satMin, $testNote, $homework, $paper): array {
                 $store->saveExamMarks($t['id'], array_values($marks));
                 $out = [];
                 foreach ($t['sections'] as $s) {
@@ -1241,18 +1290,21 @@ function mcp_exam_call(Store $store, string $name, array $a): array
                     foreach ($s['questions'] as $q) {
                         $m   = $marks[$q['id']];
                         $ans = $q['answer'];
-                        // In a sitting a blank is the empty box or a declared
-                        // non-attempt; on paper only the marker can say.
-                        $blank = $homework
+                        // Where she typed, a blank is the empty box or a
+                        // declared non-attempt; on paper only the marker can
+                        // say. A typed sheet answered on paper after all is
+                        // not blank where the marker read an answer off it.
+                        $typedAns = $ans === null || exam_is_blank($ans['answer']) ? '' : trim((string) $ans['answer']);
+                        $blank = $paper
                             ? $m['not_attempted']
-                            : ($ans === null || exam_is_blank($ans['answer']) || $m['not_attempted']);
+                            : (($typedAns === '' && ($m['answer'] ?? null) === null) || $m['not_attempted']);
                         if ($blank) {
                             $blanks++;
                         }
-                        if ($homework) {
+                        if ($paper) {
                             $written = $m['answer'] ?? '';
                         } else {
-                            $written = $ans === null || exam_is_blank($ans['answer']) ? '' : trim((string) $ans['answer']);
+                            $written = $typedAns !== '' ? $typedAns : (string) ($m['answer'] ?? '');
                             if ($ans !== null && !exam_is_blank($ans['working'] ?? null)) {
                                 $written .= ($written === '' ? '' : "\n\n") . "Working:\n" . trim((string) $ans['working']);
                             }
@@ -1264,7 +1316,7 @@ function mcp_exam_call(Store $store, string $name, array $a): array
                             'topic_ref' => $q['topic_refs'][0] ?? null,
                             'question'  => mb_substr(trim((string) $q['question_md']), 0, 1000),
                             'answer'    => $written === ''
-                                ? ($blank ? ($homework ? '(not attempted)' : '(blank)') : '(on paper)')
+                                ? ($blank ? ($paper ? '(not attempted)' : '(blank)') : '(on paper)')
                                 : mb_substr($written, 0, 1000),
                             'note'      => $m['note'] === null ? null : mb_substr($m['note'], 0, 500),
                         ];
@@ -1278,8 +1330,10 @@ function mcp_exam_call(Store $store, string $name, array $a): array
                         'kind'         => 'check',
                         'tier'         => mcp_exam_tier($subject ?? []),
                         'note'         => $homework
-                            ? 'Homework #' . $t['id'] . ', on paper, handed in ' . $sitDate . ', marked from the photographs. Guide: about '
-                                . $t['duration_minutes'] . ' min.'
+                            ? 'Homework #' . $t['id'] . ($paper
+                                    ? ', on paper, handed in ' . $sitDate . ', marked from the photographs.'
+                                    : ', typed on the sheet, handed in ' . $sitDate . '.')
+                                . ' Guide: about ' . $t['duration_minutes'] . ' min.'
                             : 'Exam Skills test #' . $t['id'] . ', typed on the portal, sat '
                                 . ($satMin ?? $t['duration_minutes']) . ' min for the whole paper.',
                         'papers'       => [[
@@ -1312,7 +1366,7 @@ function mcp_exam_call(Store $store, string $name, array $a): array
             $lines[] = 'One attempt per subject (kind check, never grade-converted):';
             foreach ($result as $r) {
                 $lines[] = "- {$r['subject']}: " . num($r['score']) . '/' . num($r['max']) . " over {$r['questions']} question"
-                    . ($r['questions'] === 1 ? '' : 's') . ", {$r['blanks']} " . ($homework ? 'not attempted' : 'blank')
+                    . ($r['questions'] === 1 ? '' : 's') . ", {$r['blanks']} " . ($paper ? 'not attempted' : 'blank')
                     . " — attempt #{$r['attempt_id']}, /s/{$r['subject']}/a/{$r['attempt_id']}";
             }
             $lines[] = '';
@@ -1320,7 +1374,7 @@ function mcp_exam_call(Store $store, string $name, array $a): array
             foreach ($fresh['sections'] as $s) {
                 foreach ($s['questions'] as $q) {
                     $ans = $q['answer'];
-                    if ($homework) {
+                    if ($paper) {
                         $lines[] = sprintf('- Q%s %s %s %s/%d · %s%s',
                             $q['label'], $s['subject'], implode('/', $q['topic_refs']),
                             num($ans['score']), $q['marks'],
@@ -1342,7 +1396,7 @@ function mcp_exam_call(Store $store, string $name, array $a): array
                 $lines[] = 'Now log ONE tracker_log_session per subject above, dated ' . $sitDate . ', with a review (errors typed per question, one update per ref with evidence '
                     . "\"homework #$id Q<label>: <score>/<max>, loss=<none|knowledge|technique|not_attempted> — …\" and its retrieval_outcome; no status change except under the parent rule), "
                     . 'NO block_key and NO duration_minutes. No ' . EXAM_SUBJECT . ' session: a homework is not a timed sitting.';
-                $lines[] = 'Then tell her the marks and the feedback lines; the page shows them too. Adjudicate the refs in the Friday review as for a paper.';
+                $lines[] = 'Then tell her the marks and the feedback lines, never the answers; the page shows them too. The refs are adjudicated on the parent\'s side as for a paper.';
                 return mcp_text(implode("\n", $lines));
             }
             $lines[] = 'Now log the sessions, dated ' . $sitDate . ':';

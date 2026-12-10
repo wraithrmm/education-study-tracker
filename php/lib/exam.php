@@ -14,9 +14,12 @@
  *              sections, one duration, one timer.
  *   sitting  — the test between Start and the deadline.
  *   homework — the same row in its other mode: a set of vetted questions she
- *              reads on the page from the day it is set, works on paper, and
- *              hands in as photographs. No timer, no answer boxes; the marks
- *              come from the parent reading the pages against the schemes.
+ *              reads on the page from the day it is set and answers there, in
+ *              answer boxes that save as she types, in as many sit-downs as
+ *              she likes before the due date. No timer and no Start; pressing
+ *              Hand in closes it, and it is marked from what she typed.
+ *   on paper — a homework set with `typed` off: the page is only the sheet,
+ *              the work is by hand, and the marker reads photographs of it.
  */
 declare(strict_types=1);
 
@@ -39,9 +42,10 @@ const EXAM_CLOSED_BY = ['timer', 'student', 'parent'];
 /**
  * The two shapes a test row takes. A `sitting` is the timed paper: hidden
  * until Start, typed, closed by the clock. `homework` is the sheet: shown
- * from the day it is set, done on paper, handed in as photographs, marked
- * from them. A homework never passes through `open`: `ready` is "set" and
- * `closed` is "handed in".
+ * from the day it is set, answered on the page (or, with `typed` off, on
+ * paper and handed in as photographs), closed by her pressing Hand in. A
+ * homework never passes through `open`: `ready` is "set" and `closed` is
+ * "handed in".
  */
 const EXAM_MODES = ['sitting', 'homework'];
 
@@ -148,6 +152,21 @@ function exam_is_homework(array $test): bool
     return ($test['mode'] ?? 'sitting') === 'homework';
 }
 
+/**
+ * Are her answers typed into the page? A sitting's always are. A homework's
+ * are unless it was set on paper, which is the `typed` column off.
+ */
+function exam_is_typed(array $test): bool
+{
+    return !exam_is_homework($test) || !empty($test['typed']);
+}
+
+/** A homework done by hand, whose answers exist only on her pages. */
+function exam_on_paper(array $test): bool
+{
+    return !exam_is_typed($test);
+}
+
 /** The status in the words of the mode: a homework is set and handed in, never open. */
 function exam_status_word(array $test): string
 {
@@ -159,14 +178,15 @@ function exam_status_word(array $test): string
 }
 
 /**
- * Whether a question went unanswered. In a sitting a blank is derived: an
- * empty answer box, or a marker declaring a non-attempt ("skip", "idk").
- * In a homework there is no box — what she wrote is on paper — so only the
- * marker's declaration counts, and a question not yet marked is not blank.
+ * Whether a question went unanswered. Where the answers are typed (a
+ * sitting, a homework) a blank is derived: an empty answer box, or a marker
+ * declaring a non-attempt ("skip", "idk"). On paper there is no box, so
+ * only the marker's declaration counts, and a question not yet marked is
+ * not blank.
  */
-function exam_answer_blank(?array $answer, string $mode = 'sitting'): bool
+function exam_answer_blank(?array $answer, bool $onPaper = false): bool
 {
-    if ($mode === 'homework') {
+    if ($onPaper) {
         return $answer !== null && !empty($answer['not_attempted']);
     }
     return $answer === null || exam_is_blank($answer['answer'] ?? null) || !empty($answer['not_attempted']);
@@ -254,6 +274,26 @@ function exam_guard_write(array $test, ?string $token, int $grace = EXAM_GRACE_S
     }
     if (exam_deadline_passed($test, $grace)) {
         return 'time is up';
+    }
+    return null;
+}
+
+/**
+ * Why a write into a homework's answer boxes must be refused, or null when
+ * it may go ahead. A homework has no Start and so no token: the sheet is
+ * open to whoever has the link from the day it is set, which is the trust
+ * its Hand in button already runs on. What closes the boxes is the hand-in.
+ */
+function exam_guard_homework_write(array $test): ?string
+{
+    if (!exam_is_homework($test)) {
+        return 'this is a timed test, not a homework';
+    }
+    if (exam_on_paper($test)) {
+        return 'this homework is done on paper';
+    }
+    if (($test['status'] ?? '') !== 'ready') {
+        return 'the homework is ' . exam_status_word($test) . ', and can no longer be changed';
     }
     return null;
 }
@@ -348,8 +388,9 @@ function exam_minutes_word(int $m): string
 
 /**
  * Section totals of a hydrated test: marks available, scored, blanks, guide
- * minutes. The section carries its test's mode, so a homework's blanks are
- * the marker's non-attempts and a sitting's are the empty boxes.
+ * minutes. The section says whether its test was done on paper, so a paper
+ * sheet's blanks are the marker's non-attempts and a typed one's are the
+ * empty boxes.
  */
 function exam_section_totals(array $section): array
 {
@@ -365,7 +406,7 @@ function exam_section_totals(array $section): array
         } else {
             $score += (float) $ans['score'];
         }
-        if (exam_answer_blank($ans, (string) ($section['mode'] ?? 'sitting'))) {
+        if (exam_answer_blank($ans, !empty($section['on_paper']))) {
             $blanks++;
         }
     }

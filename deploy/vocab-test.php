@@ -85,7 +85,7 @@ register_shutdown_function(static function () use ($dbPath) {
 });
 
 echo "== 1. schema and seed ==\n";
-check('a fresh database reaches schema 17', $store->meta('schema_version'), '17');
+check('a fresh database reaches schema 18', $store->meta('schema_version'), '18');
 $tables = array_column($store->db->query("SELECT name FROM sqlite_master WHERE type = 'table'")->fetchAll(), 'name');
 check('table vocab_sets exists', in_array('vocab_sets', $tables, true), true);
 

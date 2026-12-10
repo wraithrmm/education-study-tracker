@@ -60,7 +60,7 @@ example taught beside the sheet showed, never a judgement of a sheet answer, and
 `missing_evidence` says where the marks are: in the marking sessions logged at hand-in, or
 still owed if the sheet was not handed in. **The marking session** `homework-session` logs per
 subject once the sheet is marked is reviewed like a marked paper: each lost mark typed, with
-`missing_evidence` naming what an untimed sheet could not show.
+`missing_evidence` naming what an untimed, typed sheet could not show.
 
 Then, in this order:
 

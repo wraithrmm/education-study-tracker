@@ -1345,6 +1345,39 @@ if [ "$REMOTE" = 0 ]; then
     body="$(call tracker_list_attempts '{"subject":"maths"}')"
     contains "and the attempt is on the subject's record" "$body" "Smoke paper — GCSE Mathematics section"
   fi
+  # A homework, typed on the sheet, over HTTP: the two writes she makes with
+  # no login and no token. The boxes save while the sheet is set, the tool
+  # will not mark it until she hands it in, and the hand-in shuts the boxes.
+  body="$(call tracker_exam_add_questions '{"questions":[{"client_key":"smoke-h1","subject":"maths","topic_refs":["A17"],"marks":2,"question_md":"Solve 2x + 3 = 17\n\nYou must show your working.","mark_scheme_md":"M1 for 2x = 14 oe\nA1 for x = 7"},{"client_key":"smoke-h2","subject":"maths","topic_refs":["A17"],"marks":1,"question_md":"Solve x + 9 = 20","mark_scheme_md":"B1 for 11"}]}')"
+  H1="$(printf '%s' "$body" | grep -o '#[0-9]* smoke-h1' | grep -o '[0-9]*' | head -1)"
+  H2="$(printf '%s' "$body" | grep -o '#[0-9]* smoke-h2' | grep -o '[0-9]*' | head -1)"
+  call tracker_exam_update_question "{\"id\":$H1,\"action\":\"vet\"}" > /dev/null
+  call tracker_exam_update_question "{\"id\":$H2,\"action\":\"vet\"}" > /dev/null
+  body="$(call tracker_exam_schedule_test "{\"name\":\"Smoke homework\",\"mode\":\"homework\",\"scheduled_for\":\"2024-09-11\",\"due_on\":\"2024-09-13\",\"duration_minutes\":10,\"sections\":[{\"subject\":\"maths\",\"question_ids\":[$H1,$H2]}]}")"
+  contains "tracker_exam_schedule_test sets a typed homework" "$body" "typed on the sheet"
+  HW="$(printf '%s' "$body" | grep -o 'Homework #[0-9]*' | grep -o '[0-9]*' | head -1)"
+  page="$("${CURL[@]}" "$BASE/exam/$HW")"
+  contains "the homework page has answer boxes" "$page" "<textarea class=\"answer\" id=\"a$H1\""
+  lacks "and no Start" "$page" "/exam/$HW/start"
+  body="$("${CURL[@]}" -X POST "$BASE/exam/$HW/answer" -H 'content-type: application/json' -d "{\"answers\":[{\"question_id\":$H1,\"answer\":\"x = 7\",\"working\":\"2x = 14\",\"time_spent_seconds\":30}]}")"
+  contains "an answer saves with no token" "$body" '"saved":1'
+  page="$("${CURL[@]}" "$BASE/exam/$HW")"
+  contains "and is there when the page is opened again" "$page" "x = 7</textarea>"
+  body="$(call tracker_exam_mark_test "{\"id\":$HW,\"marks\":[{\"question_id\":$H1,\"score\":2},{\"question_id\":$H2,\"score\":0}]}")"
+  contains "it is not marked before she hands it in" "$body" "is still set"
+  code="$("${CURL[@]}" -o /dev/null -w '%{http_code}' -X POST "$BASE/exam/$HW/handin")"
+  check "Hand in redirects back to the sheet" "$code" "303"
+  code="$("${CURL[@]}" -o /dev/null -w '%{http_code}' -X POST "$BASE/exam/$HW/answer" -H 'content-type: application/json' -d "{\"answers\":[{\"question_id\":$H1,\"answer\":\"x = 8\"}]}")"
+  check "and shuts the boxes" "$code" "409"
+  body="$(call tracker_exam_get_test "{\"id\":$HW}")"
+  contains "tracker_exam_get_test shows what she typed" "$body" "ANSWER: x = 7"
+  contains "with the scheme beside it" "$body" "MARK SCHEME: M1 for 2x = 14 oe"
+  body="$(call tracker_exam_mark_test "{\"id\":$HW,\"marks\":[{\"question_id\":$H1,\"score\":2,\"student_feedback\":\"Both lines typed.\"},{\"question_id\":$H2,\"score\":0,\"student_feedback\":\"Left blank: take 9 from both sides.\"}]}")"
+  contains "and it is marked from her typed answers" "$body" "- maths: 2/3 over 2 questions, 1 blank — attempt #"
+  page="$("${CURL[@]}" "$BASE/exam/$HW")"
+  contains "the marked sheet shows her answer" "$page" "<small>Your answer</small>x = 7"
+  contains "and the feedback" "$page" "take 9 from both sides"
+  lacks "and never the scheme" "$page" "M1 for 2x"
 fi
 
 echo

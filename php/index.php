@@ -479,7 +479,9 @@ if ($path === '/tt/edit' && $method === 'POST') {
 // The timed paper. Reading is as public as the board; the three student
 // writes (start, answer, submit) need no login — she has none — and are
 // guarded instead by the test's state, a token issued at Start, and the
-// deadline. The bank is the parent's alone.
+// deadline. A homework has no Start, so its two writes (answer, handin) are
+// guarded by its state alone: the boxes take answers while it is set and
+// shut for good when it is handed in. The bank is the parent's alone.
 
 if ($path === '/exam/bank') {
     if (!parent_signed_in($store, $password)) {
@@ -520,10 +522,10 @@ if (preg_match('#^/exam/(\d+)(?:/(start|answer|submit|handin))?$#', $path, $m)) 
     $b = body();
 
     if ($action === 'handin') {
-        // Homework: she says the pages are done and handed over, or the
-        // parent records it. The same trust as Start — anyone with the
-        // link — and as reversible as marking is not: the hand-in itself
-        // writes no marks. A sitting is handed in through submit.
+        // Homework: she says it is finished, or the parent records it. The
+        // same trust as Start — anyone with the link. The hand-in writes no
+        // marks; it shuts the answer boxes and puts the sheet up for
+        // marking. A sitting is handed in through submit.
         if (!exam_is_homework($test) || $test['status'] !== 'ready') {
             parent_redirect("/exam/$examId");
         }
@@ -545,7 +547,9 @@ if (preg_match('#^/exam/(\d+)(?:/(start|answer|submit|handin))?$#', $path, $m)) 
     }
 
     if ($action === 'answer') {
-        $why = exam_guard_write($test, isset($b['token']) ? (string) $b['token'] : null);
+        $why = exam_is_homework($test)
+            ? exam_guard_homework_write($test)
+            : exam_guard_write($test, isset($b['token']) ? (string) $b['token'] : null);
         if ($why !== null) {
             send_json(['error' => 'locked', 'reason' => $why, 'status' => $test['status']], 409);
         }
