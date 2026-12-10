@@ -822,6 +822,78 @@ contains('and back again', $reply, '· typed on the sheet ·');
 call($store, 'tracker_exam_update_test', ['id' => $ty2, 'action' => 'cancel']);
 
 
+echo "\n== P. the typed sheet from her side: a box under each part ==\n";
+$p = exam_question_parts("A small company has a network.\n\n**0 2 . 1** Explain why this is a threat. [2 marks]\n\n**0 2 . 2** Explain what is meant by **pharming**. [2 marks]\n\n**0 2 . 3** State **one** risk. [1 mark]");
+check('paper-style part numbers are found', array_column($p['parts'], 'label'), ['02.1', '02.2', '02.3']);
+check('with the stem kept apart', $p['stem'], 'A small company has a network.');
+check('and each part\'s marks', array_column($p['parts'], 'marks'), [2, 2, 1]);
+$p = exam_question_parts("Write one sentence for each part.\n\n(a) What does he order?\n\n[1 mark]\n\n(b) **Two** things happen. What are they?\n\n[2 marks]\n\n(c) Who kills Macbeth?\n\n[1 mark]");
+check('lettered parts are found, bold or not', array_column($p['parts'], 'label'), ['(a)', '(b)', '(c)']);
+check('a part keeps its own text', $p['parts'][1]['md'], "(b) **Two** things happen. What are they?\n\n[2 marks]");
+$p = exam_question_parts("**(a)** Write 0.00056 in standard form. [1 mark]\n\n**(c)** Work out (4 × 10^3) × (6 × 10^5)\n\nYou must show your working. [3 marks]");
+check('a part that asks for working says so', array_column($p['parts'], 'working'), [false, true]);
+$p = exam_question_parts("Solve 7x − 9 = 3x + 15\n\nYou must show your working.\n\n[3 marks]");
+check('a question with no parts has none', $p['parts'], []);
+$p = exam_question_parts("(a) Explain the term.\n\nIn part (b) you will use it.\n\n```\n(b) = 3\n```");
+check('one label is not a set of parts, and code is not read for them', $p['parts'], []);
+$p = exam_question_parts("State the protocol used to:\n\n1. send the pages\n2. send her email\n\n[3 marks]");
+check('a numbered list inside a question is not parts', $p['parts'], []);
+check('the paper\'s answer lines come out of the text', exam_strip_answer_lines("Solve 9x + 45 = 180\n\n[2 marks]\n\nx = ______"), "Solve 9x + 45 = 180\n\n[2 marks]");
+check('whatever they are called', exam_strip_answer_lines("Work it out.\n\nAnswer ______\n\nOutput ______"), 'Work it out.');
+check('and a sentence with a gap in it is left alone', exam_strip_answer_lines('The loop runs ______ times in total.'), 'The loop runs ______ times in total.');
+check('a stored multi-part answer comes apart by its labels', exam_split_part_answer("(a)\nHe orders the murders.\n\n(c)\nMacduff", ['(a)', '(b)', '(c)']),
+    ['(a)' => 'He orders the murders.', '(b)' => '', '(c)' => 'Macduff']);
+check('text typed before the part boxes existed goes to the first part', exam_split_part_answer("a) murders\nb) she sleepwalks", ['(a)', '(b)']),
+    ['(a)' => "a) murders\nb) she sleepwalks", '(b)' => '']);
+check('an 8-mark answer gets a bigger box than a 1-mark one', [exam_box_rows(1), exam_box_rows(8), exam_box_rows(1, true)], [2, 9, 4]);
+
+putenv('TRACKER_NOW=2026-10-23 18:00');
+$reply = call($store, 'tracker_exam_add_questions', ['questions' => [
+    $q('ux-m1', 'maths', ['A17'], 5, ['question_md' => "**(a)** Write 0.00056 in standard form. [1 mark]\n\n**(b)** Work out (4 × 10^3) × (6 × 10^5)\n\nYou must show your working. [3 marks]\n\n**(c)** Write 3.2 × 10^5 as an ordinary number. [1 mark]", 'mark_scheme_md' => 'B1; M1 M1 A1; B1']),
+    $q('ux-m2', 'maths', ['A17'], 2, ['question_md' => "Solve 9x + 45 = 180\n\nYou must show your working.\n\n[2 marks]\n\nx = ______", 'mark_scheme_md' => 'M1 A1']),
+    $q('ux-c1', 'computer-science', ['C1'], 3, ['question_md' => "**0 1 . 1** Define the term **cyber security**. [2 marks]\n\n**0 1 . 2** State **one** reason a school needs it. [1 mark]", 'mark_scheme_md' => 'two points; one point']),
+    $q('ux-c2', 'computer-science', ['C1'], 1, ['question_md' => 'State what **spyware** does. [1 mark]', 'mark_scheme_md' => 'one point']),
+    $q('ux-l1', 'english-language', ['L2'], 8, ['question_md' => "Describe an empty playground at dusk.\n\nWrite **five or six** sentences.\n\n[8 marks]", 'mark_scheme_md' => 'Level of response.']),
+]]);
+[$u1, $u2, $u3, $u4, $u5] = ids($reply);
+foreach ([$u1, $u2, $u3, $u4, $u5] as $id) {
+    call($store, 'tracker_exam_update_question', ['id' => $id, 'action' => 'vet']);
+}
+$reply = call($store, 'tracker_exam_schedule_test', ['name' => 'Three subjects: weekend homework', 'mode' => 'homework', 'scheduled_for' => '2026-10-23', 'due_on' => '2026-10-25', 'duration_minutes' => 45,
+    'sections' => [['subject' => 'maths', 'question_ids' => [$u1, $u2], 'minutes_guide' => 15], ['subject' => 'computer-science', 'question_ids' => [$u3, $u4], 'minutes_guide' => 10],
+        ['subject' => 'english-language', 'question_ids' => [$u5], 'minutes_guide' => 20]]]);
+preg_match('/Homework #(\d+)/', $reply, $m);
+$ux = (int) $m[1];
+$sheet = render_exam_test($store, $store->examTest($ux), false);
+contains('each part has its own box', $sheet, '<textarea class="part" id="p' . $u1 . '_0" data-part="(a)" rows="2">');
+contains('named for the part', $sheet, 'Your answer to (a)</label>');
+contains('a part that asks for working takes both, in a bigger box', $sheet, 'Working and answer for (b)</label><textarea class="part working" id="p' . $u1 . '_1" data-part="(b)" rows="4">');
+contains('paper-style parts get boxes too', $sheet, 'data-part="01.2"');
+lacks('and a question in parts has no separate working box', $sheet, 'id="w' . $u1 . '"');
+lacks('nor a single answer box', $sheet, 'id="a' . $u1 . '"');
+contains('a maths question with no parts keeps working and answer', $sheet, 'id="w' . $u2 . '"');
+lacks('its printed answer line is gone', $sheet, 'x = ______');
+lacks('a one-fact computer science question has no working box', $sheet, 'id="w' . $u4 . '"');
+contains('but has its answer box', $sheet, '<textarea class="answer" id="a' . $u4 . '" name="answer[' . $u4 . ']" rows="2">');
+contains('an 8-mark answer gets room', $sheet, '<textarea class="answer" id="a' . $u5 . '" name="answer[' . $u5 . ']" rows="9">');
+contains('a sheet in several subjects links to each section', $sheet, '<a href="#sec-computer-science" data-sec="computer-science">');
+contains('with its count', $sheet, '<b>0/2</b>');
+contains('only maths says no calculator', $sheet, '5 marks · no calculator');
+lacks('English does not', $sheet, '8 marks · no calculator');
+$store->saveExamAnswer($ux, $u3, ['answer' => "01.2\nPupil records are private.", 'time_spent_seconds' => 40]);
+$sheet = render_exam_test($store, $store->examTest($ux), false);
+contains('a saved part comes back in its own box', $sheet, 'data-part="01.2" rows="2">Pupil records are private.</textarea>');
+contains('and the part she skipped is still empty', $sheet, 'data-part="01.1" rows="3"></textarea>');
+$store->handInHomework($ux, 'student');
+$get = call($store, 'tracker_exam_get_test', ['id' => $ux]);
+contains('the marker sees which part she answered', $get, "ANSWER: 01.2\n    Pupil records are private.");
+$sheet = render_exam_test($store, $store->examTest($ux), false);
+contains('handed in, her page says what happens next', $sheet, 'Tell your Homework chat it is handed in');
+contains('and still prints the whole question', $sheet, 'x = ______');
+call($store, 'tracker_exam_mark_test', ['id' => $ux, 'marks' => [
+    ['question_id' => $u1, 'score' => 0], ['question_id' => $u2, 'score' => 0], ['question_id' => $u3, 'score' => 1],
+    ['question_id' => $u4, 'score' => 0], ['question_id' => $u5, 'score' => 0]]]);
+
 echo "\n== O. the migration: sheets still out get their boxes ==\n";
 $oldPath = sys_get_temp_dir() . '/exam-test-old-' . getmypid() . '.db';
 @unlink($oldPath);

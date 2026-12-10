@@ -45,7 +45,11 @@ out.
    (`maths-A9-hw-20261011-1`) and the tag `hw:<due_on>`. Write to the
    `exam-question-generator` checklist (`references/question-checklist.md` there): no diagrams,
    restricted Markdown, marks that match the scheme, and an answer that can be **typed** — a
-   table as rows of text, maths as lines of working. Do not reuse anything vetted and waiting
+   table as rows of text, maths as lines of working. Write for the page she will see: start
+   each part on its own line with `(a)`, `(b)` … (or the paper's `0 1 . 1`) and end it with its
+   `[n marks]`, so the page gives every part its own box; say "You must show your working" only
+   where working is wanted, because that is what puts a working box there outside maths; and
+   leave out the paper's answer lines (`Answer ______`). Do not reuse anything vetted and waiting
    in the bank for the Wednesday paper unless the parent says so — a question is met once, and
    the build counts on what is vetted.
 2. **Vet them.** `tracker_exam_update_question(id, action: "vet", note)` for each.
@@ -53,11 +57,11 @@ out.
    due_on, duration_minutes: <the guide>, instructions, sections: [{ subject, question_ids,
    minutes_guide }], note)`. No `block_key`, and no `on_paper` unless the parent asked for a
    handwritten sheet. The **instructions are read by her on the sheet**, so unlike a paper they
-   may say why: one plain sentence on what the week showed, then the rules (type your answers
-   into the sheet, they save as you type; no calculator or notes; about N minutes with a visible
-   timer; every line of working in the Working box; the safe first line if one looks hard), then
-   "when you are done, press Hand in at the bottom: it is marked straight away". Name it for the
-   topic: `Straight lines: weekend homework`.
+   may say why: one plain sentence on what the week showed, then **only what is particular to
+   this sheet** (calculator or not, notes or not, how the sections split). The page already
+   tells her to type in the boxes, that answers save, to show working where it is asked for,
+   never to leave a box empty and to press Hand in; repeating those puts a wall of text between
+   her and the first question. Name it for the topic: `Straight lines: weekend homework`.
 4. **Read it back.** `tracker_exam_get_test(id, include_bank: true)` — the sheet as she will see
    it, with the schemes.
 5. **Tell the parent** the link (`/exam/<id>`), the due date, the marks, and one line per
@@ -97,7 +101,9 @@ the marks and the `student_feedback` lines.
 
 1. `tracker_exam_get_test(id)` on a handed-in sheet returns every question with what she typed,
    her working, the time the page measured on it, which boxes are blank, and the scheme beside
-   it. A sheet still `set` is not marked: `tracker_exam_mark_test` refuses it, because her
+   it. The page gives a question in parts one box per part, so its answer arrives as each part
+   she filled under its label on a line of its own (`(a)`, `01.2`); a part whose label is absent
+   was left empty. A sheet still `set` is not marked: `tracker_exam_mark_test` refuses it, because her
    answers may not be finished.
 2. Mark each question against its scheme in the subject marker's convention
    (`gcse-maths-marker` for M/A/B marks and follow-through; the English and CS markers for

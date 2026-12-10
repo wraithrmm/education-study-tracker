@@ -455,6 +455,26 @@ never asks for her answers in the chat; `references/homework.md` is the
 contract; the daily "Mark Paige's homework" task marks any sheet handed in
 and left unmarked, and adjudicates.
 
+**The page from her side (revised the same day).** Looking at the sheets that
+were out, 18 of 34 questions were in parts, and the first version gave each
+of them one box and, in computer science, a working box that meant nothing
+for a "define" question. So on a set, typed sheet:
+- `exam_question_parts()` finds parts set out as `(a)` … or `0 1 . 1` … at the
+  start of a line. Each part's text is followed by its own box, sized for
+  its marks; a part that asks for working takes working and answer together.
+  The parts are stored in the one `answer` column as label line, then text,
+  with a blank line between; an empty part is absent, so a question with
+  nothing typed is still an empty answer and still a blank.
+  `exam_split_part_answer()` puts them back in their boxes on a reload.
+- A question with no parts gets a Working box only in maths or where its text
+  asks for working, and an Answer box sized for its marks.
+- The paper's answer lines (`Answer ______`) are left out of the text while
+  she is answering; the box is the answer line.
+- "No calculator" is shown on maths questions only.
+- A sheet in several subjects has a link to each section with its count.
+- Hand in asks once, and names the answers that are still empty.
+- Handed in, the page tells her what happens next.
+
 **Known limits.** Handwriting is not practised here any more: the Tuesday
 timed handwritten block is where that lives. Diagrams cannot be typed, as in
 a sitting. Time per question is what the page measured while a box had focus,

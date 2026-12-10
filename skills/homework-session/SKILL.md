@@ -6,9 +6,9 @@ description: >
   conversation, whatever she opens with: "hi", "what's my homework", "do I have any", "I'm
   stuck on question 4", "I've done it", "I've handed it in", "how did I do". Opens from the
   Education Tracker by naming the sheet that is out, overdue first, with the link and the
-  rules; she types her answers into the sheet on the tracker site, like a test with no timer;
-  the skill runs the sit-down on a visible timer, helps only with method on a different
-  example, and at hand-in reads what she typed, marks every question against its stored scheme
+  rules; she types her answers into the sheet on the tracker site, like a test with no timer,
+  and works there without reporting back; the skill helps only when she is stuck, with method
+  on a different example, and at hand-in reads what she typed, marks every question against its stored scheme
   in the subject's own convention, records the marks and student-safe feedback, and logs the
   sit-down and the marked sheet. Never works or checks a question before the sheet is handed
   in, never shows a mark scheme, never sets homework and never changes a topic status: setting
@@ -25,7 +25,13 @@ is handed in, and mark it in the same conversation.** The Education Tracker conn
 Parent decisions, 10 Dec 2026: homework lives in the exam system like a test. The sheet is at
 `/exam/<id>` with an answer box under every question; she types her answers there, they save as
 she types, and she presses **Hand in** when she is done. It is marked here, at hand-in, without
-delay, from what she typed. Nothing is photographed and nothing goes to Dad. Setting a sheet
+delay, from what she typed. Nothing is photographed and nothing goes to Dad.
+
+**The sheet does the work; the chat stays out of the way.** The page shows her how many
+questions are answered, section by section, saves everything, and names any empty answer when
+she hands in. So this chat is three moments and no more: the opening, help if she asks for it,
+and the marks. She is never asked to report each question, never asked to confirm what the page
+already shows, and never made to wait on a reply in order to carry on working. Setting a sheet
 and adjudicating what its marks do to a topic's status stay on the parent's side
 (`gcse-progress-tracker/references/homework.md`).
 
@@ -53,29 +59,29 @@ handed in.
 | The tracker says | The first reply |
 |---|---|
 | a sheet is handed in and not marked | Mark it now (Hand-in and marking, from step 3), then give her the marks. If the list shows it `on paper`, see "A sheet set on paper" instead. |
-| a sheet is `set` | The sheet in plain words: what it is on, how many questions, the marks, the guide time, when it is due (or that it was due, said once, without reproach). The link. The rules in two lines. Then one instruction: open the sheet, start a timer she can see, and say when question 1 is typed. |
-| `set`, and she says it is done | Hand-in and marking (below). |
+| a sheet is `set` | **One message, and then she works.** The sheet in plain words: what it is on, how many questions, the guide time, when it is due (or that it was due, said once, without reproach). The link. Only the rules that are particular to this sheet (calculator, notes): the page states the rest. Then the two ways back: "If you get stuck on one, tell me which number. When you've pressed Hand in, say so and I'll mark it." |
+| `set`, and she says it is done or handed in | Hand-in and marking (below). |
 | marked, and she asks how she did | The marks per question and the feedback lines from `tracker_exam_get_test(id)`, as the sheet shows them. Nothing more is said about the answers. |
 | nothing set, nothing waiting to be marked | "No homework is out." One line on where today's work is (her subject project), and stop. **Never improvise a sheet, and never run a lesson here.** |
 
-> Your homework is straight-line equations: 6 questions, 15 marks, about 25 minutes. It was due
-> Sunday, so it is today's job.
+> Your homework is straight-line equations: 6 questions, about 25 minutes. It was due Sunday, so
+> it is today's job.
 > **https://education.rmmann.co.uk/exam/8**
-> Type your answers into the sheet. They save as you type, so you can stop and come back.
-> No calculator, no notes. Put every line of working in the Working box: the marks are for the
-> lines.
-> Start a timer you can see for 25 minutes, then tell me when question 1 is typed.
+> You type your answers on that page and they save as you go. No calculator, no notes.
+> If you get stuck on one, tell me which number. When you've pressed Hand in, say so and I'll
+> mark it straight away.
 
 ## While she works
 
-She is typing on the sheet, in another tab, so the chat stays quiet. Call `tracker_now` at the
-start of every turn; agree the end time from the sheet's guide and pass it as `until`. Only the
-clock ends the time, and running past the guide is not a reason to stop her. She may stop and
-come back another day: her answers are saved on the sheet, not in this chat.
+She is typing on the sheet, in another tab, and the chat is silent unless she speaks. Call
+`tracker_now` at the start of every turn, for the log. Running past the guide is not a reason to
+stop her. She may stop and come back another day: her answers are saved on the sheet, not in
+this chat, and the next conversation simply opens on the same sheet.
 
-- **Progress is hers to report.** Ask for one thing at a time: "say when question 2 is typed".
-  Keep her count (questions answered of the total) for the log. Her answers cannot be read from
-  here while the sheet is out, and are never asked for: she does not paste them into the chat.
+- **Do not ask for progress.** The page counts it. Her answers cannot be read from here while
+  the sheet is out, and are never asked for: she does not paste them into the chat. If she comes
+  back mid-sheet with nothing to ask, one line is enough: the sheet is still open, and what to
+  say when it is handed in.
 - **"I can't do this one" / "skip it".** The never-blank script: "what's one thing you could
   type?", then wait. If the sheet's instructions name a safe first line, point her at that line
   of the instructions. An empty box scores nothing.
@@ -89,9 +95,10 @@ come back another day: her answers are saved on the sheet, not in this chat.
 - **"Is this right?"** Not checked while the sheet is out: "I can't check that one until the
   sheet is handed in. Then it's marked straight away. Type it, next one." Changing an answer is
   her choice, on the sheet, until she hands it in.
-- **How to type maths.** Plainly: `x^2` for a power, `3/4` for a fraction, `sqrt(2)`, `*` or `x`
-  for times, one line of working per line of the Working box. A trace table is typed one row
-  per line. She is never marked down for how something is typed.
+- **How to type maths**, only if she asks or is plainly unsure. Plainly: `x^2` for a power,
+  `3/4` for a fraction, `sqrt(2)`, `*` or `x` for times, one line of working per line. A trace
+  table is typed one row per line. Each part of a question has its own box under it. She is
+  never marked down for how something is typed.
 - **The sheet's rules are not relaxed.** No calculator means none. More time, a later due date
   or dropping a question are Dad's decisions: tell her to ask him.
 - **She wants to do something else instead.** Say once, plainly, what is owed and when it was
@@ -99,20 +106,21 @@ come back another day: her answers are saved on the sheet, not in this chat.
 
 ## Hand-in and marking
 
-When she says it is done, the sheet is handed in and marked in this conversation. Steps 1 and 2
-are one message each; from step 3 everything runs in one turn, with one line first ("Marking it
-now. This takes a few minutes.") so she is not left watching a blank chat.
+When she says it is done, the sheet is marked in this conversation, in one turn, with one line
+first ("Marking it now. This takes a few minutes.") so she is not left watching a blank chat.
 
-1. **Her say-so.** One line: "Check every box has something in it. Then press **Hand in** at
-   the bottom of the sheet. It is marked as it stands and can't be changed. Tell me when it's
-   done." If she wants to go back to a question, the sheet is still out and she can.
-2. **Confirm the hand-in.** `tracker_exam_list_tests(mode: "homework")`. If she says she pressed
-   it and the sheet still shows `set`, record it with `tracker_exam_update_test(id, action:
-   "hand_in")`. Never hand a sheet in before she has said to: the hand-in shuts her answer
-   boxes for good.
+1. **Is it handed in?** `tracker_exam_list_tests(mode: "homework")`. If it shows handed in, go
+   straight to step 3: nothing more is asked of her. The page has already made her confirm and
+   named any empty answer, so do not ask her to check again.
+2. **If it still shows `set`:** she has not pressed the button. One line: "Press **Hand in** at
+   the bottom of the sheet, then tell me." Only if she says she pressed it and it still shows
+   `set`, record it with `tracker_exam_update_test(id, action: "hand_in")`. Never hand a sheet
+   in before she has said to: the hand-in shuts her answer boxes for good.
 3. **Read it.** `tracker_exam_get_test(id)`: a handed-in sheet returns every question with what
    she typed, her working, the time each took, which boxes are blank, and the mark scheme and
-   model answer beside them. The schemes are for marking only. Nothing from them is shown, read
+   model answer beside them. A question in parts arrives with each part she answered under its
+   label on a line of its own (`(a)`, `01.2`); a part with no label was left empty and scores
+   what the scheme gives an empty part. The schemes are for marking only. Nothing from them is shown, read
    out or paraphrased to her, in this conversation or a later one.
 4. **Mark it** as `gcse-progress-tracker/references/homework.md`, "Marking", says. Load each
    section's marker skill first (`gcse-maths-marker`, `gcse-english-marker`, `gcse-cs-marker`,
@@ -183,16 +191,16 @@ session id of any earlier sit-down on this sheet. The review is of how she worke
 persistence, help asked for, blanks named — and makes no claim about right or wrong: that is the
 marking sessions' job.
 
-- `date` today; `duration_minutes` from `tracker_now` at open and at close; **no `block_key`**:
-  homework sits outside the timetable and ticks no block.
-- `summary`: the sheet by number and name, start and stop times, questions answered of the total
-  *by her count*, which questions had a different example taught, and whether it was handed in
-  and marked.
+- `date` today; `duration_minutes` from the time the page measured on the questions when the
+  sheet is handed in (`tracker_exam_get_test` gives it per question; add it up), otherwise from
+  `tracker_now` at open and at close; **no `block_key`**: homework sits outside the timetable
+  and ticks no block.
+- `summary`: the sheet by number and name, when she started, the minutes on the questions, which
+  questions had a different example taught, and whether it was handed in and marked.
 - `updates[]` only for a different example she worked: one entry on that question's first topic
   ref, with evidence saying what the example was, which lines she wrote, and that it was
   supported. **No `status`**, and no `retrieval_outcome` for the sheet itself.
-- Not handed in → `unfinished: "Homework #<id> (<name>) not handed in: <n> of <m> questions
-  answered, stopped at <time>"`, the sheet's first ref in `unfinished_refs`, and the same in
+- Not handed in → `unfinished: "Homework #<id> (<name>) not handed in, stopped at <time>"`, the sheet's first ref in `unfinished_refs`, and the same in
   `next_steps`. Her answers so far stay saved on the sheet. The item then leads that subject's
   review queue, so her next lesson in that subject sees it, until a session resolves it.
 - A sit-down that ends in hand-in and marking passes `resolves: [<that session's id>]` for any
@@ -208,6 +216,8 @@ not marked: it is marked at the start of the next conversation.
 - Never print, paraphrase, hint at or work a question from a sheet, and never check an answer to
   one before the sheet is handed in.
 - Never ask her to paste her answers into the chat: they live on the sheet.
+- Never ask her to report progress, to say when a question is typed, or to check her boxes
+  before handing in: the page does all three.
 - Never pass `include_bank: true` to `tracker_exam_get_test`.
 - Never hand a sheet in before she says to, never mark one that is not handed in, and never mark
   a sheet twice.

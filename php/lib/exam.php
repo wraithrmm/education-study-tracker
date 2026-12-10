@@ -299,6 +299,135 @@ function exam_guard_homework_write(array $test): ?string
 }
 
 /**
+ * The parts of a question, where its text sets them out: lines that begin
+ * "(a)", "(b)" … or the paper's "0 1 . 1", "0 1 . 2" …, bold or not. Gives
+ * the stem (the text before the first part, which may be empty) and one
+ * entry per part: its label, its own text, the marks its "[n marks]" gives
+ * and whether it asks for working. A question with fewer than two such
+ * lines has no parts, and the whole text is the stem.
+ *
+ * The homework page uses this to put an answer box under each part, so
+ * she answers where the question is and never has to label a part herself.
+ *
+ * @return array{stem:string,parts:array<int,array{label:string,md:string,marks:?int,working:bool}>}
+ */
+function exam_question_parts(?string $md): array
+{
+    $text  = str_replace(["\r\n", "\r"], "\n", (string) $md);
+    $lines = explode("\n", $text);
+    $at    = [];
+    $fence = false;
+    foreach ($lines as $i => $line) {
+        if (preg_match('/^\s*```/', $line)) {
+            $fence = !$fence;
+            continue;
+        }
+        if ($fence) {
+            continue;
+        }
+        if (preg_match('/^\s*(?:\*\*)?\s*(?:\(([a-h])\)|0\s?(\d)\s?\.\s?(\d))\s*(?:\*\*)?(?=\s|$)/u', $line, $m)) {
+            $label = ($m[1] ?? '') !== '' ? '(' . $m[1] . ')' : '0' . $m[2] . '.' . $m[3];
+            // A label met twice is prose referring back to a part, not a new part.
+            if (!in_array($label, $at, true)) {
+                $at[$i] = $label;
+            }
+        }
+    }
+    if (count($at) < 2) {
+        return ['stem' => $text, 'parts' => []];
+    }
+    $starts = array_keys($at);
+    $parts  = [];
+    foreach ($starts as $n => $from) {
+        $to    = $starts[$n + 1] ?? count($lines);
+        $chunk = trim(implode("\n", array_slice($lines, $from, $to - $from)));
+        $marks = null;
+        if (preg_match_all('/\[(\d+) marks?\]/', $chunk, $mm)) {
+            $marks = (int) end($mm[1]);
+        }
+        $parts[] = [
+            'label'   => $at[$from],
+            'md'      => $chunk,
+            'marks'   => $marks,
+            'working' => exam_asks_for_working($chunk),
+        ];
+    }
+    return ['stem' => trim(implode("\n", array_slice($lines, 0, $starts[0]))), 'parts' => $parts];
+}
+
+/**
+ * A paper's answer lines ("Answer ______", "x = ______", "Output ______")
+ * taken out of a question's text. On the typed sheet the box under the
+ * question is the answer line, and a second one printed above it only
+ * makes her wonder which to use.
+ */
+function exam_strip_answer_lines(?string $md): string
+{
+    $lines = explode("\n", str_replace(["\r\n", "\r"], "\n", (string) $md));
+    $keep  = [];
+    foreach ($lines as $line) {
+        if (preg_match('/^\s*(?:[A-Za-z][A-Za-z ]{0,14}|[a-z]\s*=)?\s*_{3,}\s*$/', $line)) {
+            continue;
+        }
+        $keep[] = $line;
+    }
+    return trim(implode("\n", $keep));
+}
+
+/** Does this text ask her to show how she got there? */
+function exam_asks_for_working(?string $md): bool
+{
+    return (bool) preg_match('/show (?:your|all|the) working|show how|show that|trace table/i', (string) $md);
+}
+
+/**
+ * A multi-part answer as it is stored: each part that has something in it
+ * as its label on a line of its own, then what she typed, with a blank line
+ * between parts. A part she left empty is simply absent, so a question with
+ * nothing typed anywhere stores an empty answer and counts as a blank.
+ * This takes it apart again for the page. Text with no label before it (a
+ * sheet she began in the one-box layout) goes to the first part, so nothing
+ * she typed is ever dropped.
+ *
+ * @param  array<int,string> $labels
+ * @return array<string,string> label => text
+ */
+function exam_split_part_answer(?string $answer, array $labels): array
+{
+    $out  = array_fill_keys($labels, '');
+    $cur  = null;
+    $lead = [];
+    foreach (explode("\n", str_replace(["\r\n", "\r"], "\n", (string) $answer)) as $line) {
+        $t = trim($line);
+        if (in_array($t, $labels, true)) {
+            $cur = $t;
+            continue;
+        }
+        if ($cur === null) {
+            $lead[] = $line;
+        } else {
+            $out[$cur] .= ($out[$cur] === '' ? '' : "\n") . $line;
+        }
+    }
+    foreach ($out as $k => $v) {
+        $out[$k] = trim($v, "\n");
+    }
+    $leadText = trim(implode("\n", $lead), "\n");
+    if (trim($leadText) !== '' && $labels) {
+        $first = $labels[0];
+        $out[$first] = $leadText . ($out[$first] === '' ? '' : "\n" . $out[$first]);
+    }
+    return $out;
+}
+
+/** Rows for an answer box: enough for the marks it carries, never a slot. */
+function exam_box_rows(?int $marks, bool $working = false): int
+{
+    $rows = $marks === null ? 3 : max(2, min(12, $marks <= 1 ? 2 : $marks + 1));
+    return $working ? max(4, $rows) : $rows;
+}
+
+/**
  * Restricted Markdown for question text, mark schemes and feedback.
  *
  * Escaped first, then a handful of forms are recognised on the escaped
