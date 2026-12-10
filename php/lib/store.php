@@ -2177,7 +2177,10 @@ final class Store
      */
     public function history(string $slug, int $weeks = 12, ?string $ref = null): array
     {
-        $since = gmdate('Y-m-d', time() - $weeks * 7 * 86400);
+        // On the tracker's clock, not time(): a frozen TRACKER_NOW must move the
+        // window with it, or a test fixed in September loses its sessions once
+        // the real date is twelve weeks past them.
+        $since = gmdate('Y-m-d', tt_now()->getTimestamp() - $weeks * 7 * 86400);
 
         // Filtered to one topic, the trail should be that topic's trail: only
         // the sessions that actually moved it, or a session list that mostly
