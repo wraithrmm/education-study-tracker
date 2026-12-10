@@ -455,6 +455,41 @@ never asks for her answers in the chat; `references/homework.md` is the
 contract; the daily "Mark Paige's homework" task marks any sheet handed in
 and left unmarked, and adjudicates.
 
+**The page from her side (revised the same day).** Looking at the sheets that
+were out, 18 of 34 questions were in parts, and the first version gave each
+of them one box and, in computer science, a working box that meant nothing
+for a "define" question. So on a set, typed sheet:
+- `exam_question_parts()` finds parts set out as `(a)` … or `0 1 . 1` … at the
+  start of a line. Each part's text is followed by its own box, sized for
+  its marks; a part that asks for working takes working and answer together.
+  The parts are stored in the one `answer` column as label line, then text,
+  with a blank line between; an empty part is absent, so a question with
+  nothing typed is still an empty answer and still a blank.
+  `exam_split_part_answer()` puts them back in their boxes on a reload.
+- A question with no parts gets a Working box only in maths or where its text
+  asks for working, and an Answer box sized for its marks.
+- The paper's answer lines (`Answer ______`) are left out of the text while
+  she is answering; the box is the answer line.
+- "No calculator" is shown on maths questions only.
+- A sheet in several subjects has a link to each section with its count.
+- Hand in asks once, and names the answers that are still empty.
+- Handed in, the page tells her what happens next.
+
+**Out from the day it is set.** `exam_homework_released()` is `scheduled_for`
+on or before today. Before that the student's page says when the sheet
+opens and shows none of it, the answer and hand-in writes are refused, and
+the sheet is absent from her `/exam` list, the board's homework line and
+`tracker_today`. The parent sees it everywhere, marked "shows <date>", and
+`tracker_exam_list_tests` says `NOT OUT YET`. §9 said the questions showed
+"from the day it is set"; nothing enforced it, so a unit's sheet written a
+week ahead was in front of her before the lessons.
+
+**One subject per sheet.** Parent decision, 10 December 2026: homework is set
+as several short single-subject sheets rather than one long one, each handed
+in and marked on its own. Nothing in the service changes for this; the Friday
+task and `homework.md` carry it, and `homework-session` lets her choose which
+to do first.
+
 **Known limits.** Handwriting is not practised here any more: the Tuesday
 timed handwritten block is where that lives. Diagrams cannot be typed, as in
 a sitting. Time per question is what the page measured while a box had focus,

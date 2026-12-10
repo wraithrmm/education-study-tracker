@@ -108,6 +108,15 @@ const DASH_EXAM_CSS = <<<'CSS'
 .ex-q.is-done{border-color:#6ee7b7;box-shadow:inset 4px 0 0 #10b981}
 .ex-q.is-done .ex-text{opacity:.7}
 .hw-wrote{white-space:pre-wrap;background:#fafaf9;border:1px solid var(--line);border-radius:8px;padding:.5rem .7rem;font-size:.95rem;margin:.2rem 0 .4rem}
+#hwsheet .ex-q textarea.answer,#hwsheet .ex-q textarea.part{min-height:0}
+.ex-q .hw-part{margin:.9rem 0 0;padding-top:.7rem;border-top:1px dashed var(--line)}
+.ex-q .hw-part:first-of-type{border-top:0;padding-top:0}
+.hw-secs{display:flex;flex-wrap:wrap;gap:.4rem .6rem;margin:.5rem 0 0;font-size:.85rem}
+.hw-secs a{display:inline-flex;gap:.4rem;align-items:baseline;padding:.25rem .6rem;border:1px solid var(--line);border-radius:999px;
+  background:#fff;color:var(--ink);text-decoration:none}
+.hw-secs a b{font-weight:600;color:var(--muted)}
+.hw-secs a.is-done{border-color:#6ee7b7;background:#ecfdf5}
+.hw-secs a.is-done b{color:#047857}
 .hw-wrote small{display:block;font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:.2rem}
 .tt-homework{margin:.6rem 0 0;font-size:.95rem}
 .tt-homework a{font-weight:600}
@@ -142,19 +151,30 @@ const HOMEWORK_TYPE_JS = <<<'JS'
 (function(){
 var root=document.getElementById('hwsheet');if(!root||root.getAttribute('data-typed')!=='1')return;
 var url=root.getAttribute('data-answer-url');
-var saveEl=document.querySelector('.hw-save'),live=document.querySelector('.hw-live');
+var saveEl=document.querySelector('.hw-save'),live=document.querySelector('.hw-live'),secs=document.querySelector('.hw-secs');
 var locked=false,dirty={},timers={},spent={},active=null,activeSince=null;
 var qs=Array.prototype.slice.call(root.querySelectorAll('.ex-q'));
 qs.forEach(function(q){spent[q.getAttribute('data-q')]=+(q.getAttribute('data-spent')||0);});
 function pad(n){return (n<10?'0':'')+n;}
 function q(id){return root.querySelector('.ex-q[data-q="'+id+'"]');}
 function val(id,cls){var el=q(id).querySelector('textarea.'+cls);return el?el.value:'';}
-function answered(id){return val(id,'answer').trim()!=='';}
+function parts(id){return Array.prototype.slice.call(q(id).querySelectorAll('textarea.part'));}
+/* A question in parts is stored as each filled part's label on its own line, then her text. */
+function ans(id){var ps=parts(id);if(!ps.length)return val(id,'answer');
+  return ps.filter(function(t){return t.value.trim()!=='';}).map(function(t){return t.getAttribute('data-part')+'\n'+t.value.replace(/\s+$/,'');}).join('\n\n');}
+/* The boxes of a question still empty, named the way she would say them: "3", "5(b)", "6 part 01.2". */
+function empties(id){var n=q(id).getAttribute('data-n'),ps=parts(id);
+  if(!ps.length)return val(id,'answer').trim()===''?[n]:[];
+  return ps.filter(function(t){return t.value.trim()==='';}).map(function(t){var l=t.getAttribute('data-part');return l.charAt(0)==='('?n+l:n+' part '+l;});}
 function tickSpent(){if(active!==null&&activeSince!==null){var t=Date.now();spent[active]+=(t-activeSince)/1000;activeSince=t;}}
-function paint(){var n=0;qs.forEach(function(el){var a=answered(el.getAttribute('data-q'));if(a)n++;el.classList.toggle('is-done',a);});
-  if(live)live.textContent=n+' of '+qs.length+' answered. Answers save as you type.';}
+function grow(t){t.style.height='auto';t.style.height=(t.scrollHeight+2)+'px';}
+function paint(){var done=0,per={};qs.forEach(function(el){var id=el.getAttribute('data-q'),ok=empties(id).length===0,sec=el.getAttribute('data-sec');
+    if(ok)done++;el.classList.toggle('is-done',ok);per[sec]=per[sec]||[0,0];per[sec][1]++;if(ok)per[sec][0]++;});
+  if(live)live.textContent=done+' of '+qs.length+' questions answered. Answers save as you type.';
+  if(secs)Array.prototype.forEach.call(secs.querySelectorAll('a'),function(a){var c=per[a.getAttribute('data-sec')];var b=a.querySelector('b');
+    if(c&&b){b.textContent=c[0]+'/'+c[1];a.classList.toggle('is-done',c[0]===c[1]);}});}
 function payload(ids){tickSpent();return JSON.stringify({answers:ids.map(function(id){
-  return {question_id:+id,answer:val(id,'answer'),working:val(id,'working'),flagged:false,time_spent_seconds:Math.round(spent[id]||0)};})});}
+  return {question_id:+id,answer:ans(id),working:val(id,'working'),flagged:false,time_spent_seconds:Math.round(spent[id]||0)};})});}
 function allIds(){return qs.map(function(el){return el.getAttribute('data-q');});}
 function send(body){return fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:body,keepalive:true});}
 function flush(sync){var ids=Object.keys(dirty);if(!ids.length||locked)return Promise.resolve();dirty={};
@@ -167,20 +187,24 @@ function flush(sync){var ids=Object.keys(dirty);if(!ids.length||locked)return Pr
     .catch(function(){ids.forEach(function(id){dirty[id]=true;});if(saveEl)saveEl.textContent='not saved — retrying';});}
 function schedule(id){dirty[id]=true;paint();if(saveEl)saveEl.textContent='saving…';
   if(timers[id])clearTimeout(timers[id]);timers[id]=setTimeout(function(){delete timers[id];flush(false);},1500);}
-root.addEventListener('input',function(e){var el=e.target.closest('.ex-q');if(!el||locked)return;schedule(el.getAttribute('data-q'));});
+root.addEventListener('input',function(e){var el=e.target.closest('.ex-q');if(!el||locked)return;if(e.target.tagName==='TEXTAREA')grow(e.target);schedule(el.getAttribute('data-q'));});
 root.addEventListener('focusin',function(e){var el=e.target.closest('.ex-q');tickSpent();if(el){active=el.getAttribute('data-q');activeSince=Date.now();}else{active=null;activeSince=null;}});
 document.addEventListener('visibilitychange',function(){if(document.hidden){tickSpent();activeSince=null;flush(true);}else if(active!==null){activeSince=Date.now();}});
 window.addEventListener('pagehide',function(){tickSpent();flush(true);});
 var finish=document.querySelector('.hw-finish form');
 if(finish){finish.addEventListener('submit',function(e){e.preventDefault();if(locked)return;
-  var blanks=allIds().filter(function(id){return !answered(id);}).length;
-  if(blanks>0&&!confirm(blanks+' question'+(blanks===1?' is':'s are')+' still blank. A blank scores nothing — hand in anyway?'))return;
-  if(!confirm('Hand in now? It is marked as it stands and cannot be changed afterwards.'))return;
+  var gaps=[];allIds().forEach(function(id){gaps=gaps.concat(empties(id));});
+  /* One question, asked once, with the empty answers named so she can go and fill them. */
+  var msg=gaps.length
+    ?(gaps.length===1?'One answer is':gaps.length+' answers are')+' still empty: question '+gaps.join(', ')+'.\nAn empty answer scores nothing.\n\nHand in anyway? It is marked as it stands and cannot be changed afterwards.'
+    :'Hand in now? It is marked as it stands and cannot be changed afterwards.';
+  if(!confirm(msg))return;
   locked=true;tickSpent();
   send(payload(allIds())).then(function(r){if(!r.ok&&r.status!==409)throw new Error('save');finish.submit();})
     .catch(function(){locked=false;if(saveEl)saveEl.textContent='not saved — check the connection, then hand in again';});});}
 /* Every 20 s: retry anything a failed save left dirty. */
 setInterval(function(){flush(false);},20000);
+Array.prototype.forEach.call(root.querySelectorAll('textarea'),function(t){if(t.value!=='')grow(t);});
 paint();
 })();
 JS;
@@ -325,6 +349,11 @@ function render_exam_index(Store $store, bool $isParent): string
     $body .= '<div class="ex-list">';
     foreach ($tests as $t) {
         $hw  = exam_is_homework($t);
+        // A sheet set for a later day is not hers yet: it is not on her list.
+        $early = $hw && $t['status'] === 'ready' && !exam_homework_released($t);
+        if ($early && !$isParent) {
+            continue;
+        }
         $sub = [];
         $sub[] = $t['question_count'] . ' question' . ($t['question_count'] === 1 ? '' : 's');
         $sub[] = exam_marks_word($t['marks']);
@@ -336,7 +365,8 @@ function render_exam_index(Store $store, bool $isParent): string
             $sub[] = 'sat ' . $at . ($t['sat_minutes'] !== null ? ', ' . $t['sat_minutes'] . ' min' : '');
         }
         $when = $hw
-            ? 'due ' . h((string) $t['due_on']) . ($t['status'] === 'ready' && $t['due_on'] < tt_today() ? ' <b>overdue</b>' : '')
+            ? ($early ? 'shows ' . h((string) $t['scheduled_for']) . ' · ' : '')
+                . 'due ' . h((string) $t['due_on']) . ($t['status'] === 'ready' && $t['due_on'] < tt_today() ? ' <b>overdue</b>' : '')
             : h($t['scheduled_for']);
         $body .= '<a class="item" href="/exam/' . (int) $t['id'] . '" style="text-decoration:none">'
             . '<div class="grow"><strong>' . h($t['name']) . '</strong> ' . ex_test_status($t)
@@ -386,6 +416,14 @@ function hw_render(Store $store, array $t, array $names, bool $isParent): string
     $typed   = exam_is_typed($t);
     $today   = tt_today();
     $overdue = $status === 'ready' && (string) $t['due_on'] < $today;
+    if ($status === 'ready' && !exam_homework_released($t)) {
+        if (!$isParent) {
+            // Not out yet: she sees that it exists and when, and nothing of it.
+            return dash_shell($t['name'] . ' — homework', ex_head($t['name'], 'homework')
+                . '<div class="ex-front hw-front"><p class="ex-wait">This homework is set for <b>'
+                . h(tt_pretty((string) $t['scheduled_for'])) . '</b>. It opens on the day.</p></div>');
+        }
+    }
     $sub     = 'set ' . h(tt_pretty((string) $t['scheduled_for'])) . ' · due <span class="hw-due">' . h(tt_pretty((string) $t['due_on'])) . '</span> · '
         . ex_test_status($t) . ' · about ' . h(exam_minutes_word($t['duration_minutes'])) . ' · ' . h(exam_marks_word($t['marks']));
     $body = ex_head($t['name'], $sub);
@@ -414,7 +452,7 @@ function hw_render(Store $store, array $t, array $names, bool $isParent): string
     } elseif ($status === 'closed') {
         $body .= '<div class="flag">Handed in ' . h(tt_pretty(tt_local((string) $t['closed_at'])[0])) . '. '
             . ($typed
-                ? 'Your answers are below as you handed them in. The marks and feedback appear here once it is marked.'
+                ? 'Your answers are below as you handed them in. Tell your Homework chat it is handed in and it is marked straight away; otherwise it is marked this evening. The marks and feedback appear here.'
                 : 'It is marked from your photographs: upload them in your Homework project. The marks and feedback appear here once it is marked.')
             . '</div>';
     } elseif ($typed) {
@@ -423,15 +461,24 @@ function hw_render(Store $store, array $t, array $names, bool $isParent): string
             $body .= '<div class="instr">' . h((string) $t['instructions']) . '</div>';
         }
         $body .= '<ul><li><b>Type your answers in the boxes.</b> They save as you type, so you can stop and come back, today or another day.</li>'
-            . '<li>Maths and computer science have a <b>Working</b> box. Put every line of working there: the marks are for the lines.</li>'
+            . '<li>Each part of a question has its own box, right under it. Where it asks for working, type every line: the marks are for the lines.</li>'
             . '<li>About <b>' . h(exam_minutes_word($t['duration_minutes'])) . '</b>. Set a timer you can see.</li>'
             . '<li>Never leave a box empty. If a question looks hard, type the first line anyway.</li>'
-            . '<li>When you finish, press <b>Hand in</b> at the bottom. It is marked as it stands and cannot be changed afterwards.</li></ul>';
+            . '<li>When you finish, press <b>Hand in</b> at the bottom, then tell your Homework chat. It is marked as it stands and cannot be changed afterwards.</li></ul>';
         $body .= '</div>';
         if ($overdue) {
             $body .= '<div class="hw-overdue">This was due ' . h(tt_pretty((string) $t['due_on'])) . '. It still counts — finish it and hand it in.</div>';
         }
         $body .= '<div class="ex-bar hw-bar"><div class="ex-live hw-live" aria-live="polite">Answers save as you type.</div><span class="ex-save hw-save"></span></div>';
+        if (count($t['sections']) > 1) {
+            // A sheet in several subjects is several sit-downs: say where each one starts and how far it has got.
+            $body .= '<nav class="hw-secs" aria-label="Sections">';
+            foreach ($t['sections'] as $s) {
+                $body .= '<a href="#sec-' . h($s['subject']) . '" data-sec="' . h($s['subject']) . '">' . h(ex_name($names, $s['subject']))
+                    . ' <b>0/' . count($s['questions']) . '</b></a>';
+            }
+            $body .= '</nav>';
+        }
     } else {
         $body .= '<div class="ex-front hw-front"><h2>Before you start</h2>';
         if ($t['instructions']) {
@@ -451,32 +498,70 @@ function hw_render(Store $store, array $t, array $names, bool $isParent): string
         . ($typed && $status === 'ready' ? ' data-typed="1" data-answer-url="/exam/' . $id . '/answer"' : '') . '>';
     foreach ($t['sections'] as $s) {
         $tot = exam_section_totals($s);
-        $body .= '<section class="ex-section"><h2>' . h(ex_name($names, $s['subject']))
+        $body .= '<section class="ex-section" id="sec-' . h($s['subject']) . '"><h2>' . h(ex_name($names, $s['subject']))
             . ' <small>' . h(exam_marks_word($tot['max']))
             . ($typed && $status === 'ready' && $tot['minutes'] !== null ? ' · about ' . (int) $tot['minutes'] . ' min' : '') . '</small></h2>';
-        $working   = in_array($s['subject'], EXAM_WORKING_SUBJECTS, true);
         $attemptId = null;
         foreach ($s['questions'] as $q) {
             $a   = $q['answer'];
             $qid = (int) $q['id'];
-            $body .= '<div class="ex-q" data-q="' . $qid . '" data-spent="' . (int) ($a['time_spent_seconds'] ?? 0)
+            $entering = $typed && $status === 'ready';
+            $split    = $entering
+                ? exam_question_parts(exam_strip_answer_lines($q['question_md']))
+                : ['stem' => (string) $q['question_md'], 'parts' => []];
+            $body .= '<div class="ex-q" data-q="' . $qid . '" data-n="' . h($q['label']) . '" data-sec="' . h($s['subject'])
+                . '" data-spent="' . (int) ($a['time_spent_seconds'] ?? 0)
                 . '" id="q' . $qid . '"><div class="ex-qhead"><span class="qn">' . h($q['label']) . '</span>';
             if ($marked && $a !== null && isset($a['score'])) {
                 $lost  = (float) $q['marks'] - (float) $a['score'];
                 $klass = $lost <= 0 ? 'full' : ((float) $a['score'] > 0 ? 'part' : 'none');
                 $body .= '<span class="ex-score ' . $klass . '">' . h(num((float) $a['score'])) . ' / ' . (int) $q['marks'] . '</span>';
             } else {
-                $body .= '<span class="qm">' . h(exam_marks_word($q['marks'])) . ($q['calculator'] ? ' · calculator' : ' · no calculator')
+                $body .= '<span class="qm">' . h(exam_marks_word($q['marks']))
+                    . ($q['calculator'] ? ' · calculator' : ($s['subject'] === 'maths' ? ' · no calculator' : ''))
                     . ($q['time_guide_seconds'] ? ' · about ' . max(1, (int) round($q['time_guide_seconds'] / 60)) . ' min' : '') . '</span>';
             }
-            $body .= '</div><div class="ex-text">' . exam_md($q['question_md']) . '</div>';
-            if ($status === 'ready' && $typed) {
-                if ($working) {
+            $body .= '</div>';
+            if ($split['parts']) {
+                // A question in parts: each part's text with its own box
+                // straight under it, sized for its marks. No separate
+                // working box: a part that asks for working takes the
+                // working and the answer together, as a paper would.
+                if (trim($split['stem']) !== '') {
+                    $body .= '<div class="ex-text">' . exam_md($split['stem']) . '</div>';
+                }
+                $labels = array_column($split['parts'], 'label');
+                $typedIn = exam_split_part_answer($a['answer'] ?? null, $labels);
+                foreach ($split['parts'] as $i => $part) {
+                    $pid = 'p' . $qid . '_' . $i;
+                    $body .= '<div class="hw-part"><div class="ex-text">' . exam_md($part['md']) . '</div>'
+                        . '<label for="' . $pid . '">' . ($part['working'] ? 'Working and answer for ' : 'Your answer to ') . h($part['label']) . '</label>'
+                        . '<textarea class="part' . ($part['working'] ? ' working' : '') . '" id="' . $pid . '" data-part="' . h($part['label'])
+                        . '" rows="' . exam_box_rows($part['marks'], $part['working']) . '">' . h($typedIn[$part['label']]) . '</textarea></div>';
+                }
+                // Working she typed in the earlier one-box layout is kept in view.
+                if (!exam_is_blank($a['working'] ?? null)) {
+                    $body .= '<label for="w' . $qid . '">Working</label>'
+                        . '<textarea class="working" id="w' . $qid . '" rows="4">' . h((string) $a['working']) . '</textarea>';
+                }
+            } else {
+                $body .= '<div class="ex-text">' . exam_md($entering ? $split['stem'] : $q['question_md']) . '</div>';
+            }
+            if ($entering && !$split['parts']) {
+                // One box, unless the question asks for working (maths
+                // always may): then the lines go in their own box above
+                // the answer. The answer box is sized for the marks.
+                $hasWorking = $s['subject'] === 'maths' || exam_asks_for_working($q['question_md']) || !exam_is_blank($a['working'] ?? null);
+                if ($hasWorking) {
                     $body .= '<label for="w' . $qid . '">Working</label>'
                         . '<textarea class="working" id="w' . $qid . '" name="working[' . $qid . ']" rows="4">' . h((string) ($a['working'] ?? '')) . '</textarea>';
                 }
+                // With the lines in the working box, the answer is one line.
                 $body .= '<label for="a' . $qid . '">Answer</label>'
-                    . '<textarea class="answer" id="a' . $qid . '" name="answer[' . $qid . ']" rows="3">' . h((string) ($a['answer'] ?? '')) . '</textarea>';
+                    . '<textarea class="answer" id="a' . $qid . '" name="answer[' . $qid . ']" rows="'
+                    . ($hasWorking ? 2 : exam_box_rows((int) $q['marks'], false)) . '">' . h((string) ($a['answer'] ?? '')) . '</textarea>';
+            } elseif ($entering) {
+                // The parts above are the boxes.
             } elseif ($status === 'ready') {
                 $body .= '<label class="hw-tick"><input type="checkbox" data-q="' . $qid . '"> Done</label>';
             } elseif ($typed) {
@@ -529,7 +614,7 @@ function hw_render(Store $store, array $t, array $names, bool $isParent): string
 
     if ($status === 'ready' && $typed) {
         $body .= '<div class="ex-finish hw-finish"><form method="post" action="/exam/' . $id . '/handin">'
-            . '<p>Finished? Check every question has something typed, then hand in. It is marked as it stands; there is no getting it back.</p>'
+            . '<p>Finished? Hand in, then tell your Homework chat. It is marked as it stands; there is no getting it back.</p>'
             . '<button type="submit">Hand in</button></form></div>';
         $body .= '<script>' . HOMEWORK_TYPE_JS . '</script>';
     } elseif ($status === 'ready') {
