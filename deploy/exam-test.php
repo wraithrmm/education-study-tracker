@@ -894,6 +894,38 @@ call($store, 'tracker_exam_mark_test', ['id' => $ux, 'marks' => [
     ['question_id' => $u1, 'score' => 0], ['question_id' => $u2, 'score' => 0], ['question_id' => $u3, 'score' => 1],
     ['question_id' => $u4, 'score' => 0], ['question_id' => $u5, 'score' => 0]]]);
 
+echo "\n== Q. a sheet set for a later day is not hers yet ==\n";
+putenv('TRACKER_NOW=2026-10-30 09:40');
+$reply = call($store, 'tracker_exam_add_questions', ['questions' => [
+    $q('rel-m1', 'maths', ['A17'], 1, ['question_md' => 'Solve x + 9 = 20 [1 mark]', 'mark_scheme_md' => 'B1 for 11']),
+]]);
+[$r1] = ids($reply);
+call($store, 'tracker_exam_update_question', ['id' => $r1, 'action' => 'vet']);
+$reply = call($store, 'tracker_exam_schedule_test', ['name' => 'One equation: weekday homework', 'mode' => 'homework', 'scheduled_for' => '2026-11-02', 'due_on' => '2026-11-05',
+    'duration_minutes' => 5, 'sections' => [['subject' => 'maths', 'question_ids' => [$r1]]]]);
+preg_match('/Homework #(\d+)/', $reply, $m);
+$rel = (int) $m[1];
+$sheet = render_exam_test($store, $store->examTest($rel), false);
+contains('set on Friday for Monday, her page says when it opens', $sheet, 'It opens on the day.');
+lacks('and shows none of it', $sheet, 'Solve x + 9');
+lacks('with nothing to type into', $sheet, '<textarea');
+$sheetP = render_exam_test($store, $store->examTest($rel), true);
+contains('the parent sees the whole sheet early', $sheetP, 'Solve x + 9');
+contains('the boxes are shut until then', (string) exam_guard_homework_write($store->examTestRow($rel)), 'not out until 2026-11-02');
+lacks('it is not on her list of tests', render_exam_index($store, false), 'One equation: weekday homework');
+contains('but it is on the parent\'s, with the day it shows', render_exam_index($store, true), 'shows 2026-11-02');
+lacks('today does not call it homework out', call($store, 'tracker_today', []), 'One equation');
+lacks('nor does the board', render_index($store, false, '/', null), 'One equation');
+$list = call($store, 'tracker_exam_list_tests', ['mode' => 'homework', 'status' => 'ready']);
+contains('the tool list says she cannot see it yet', $list, 'NOT OUT YET: she cannot see it until 2026-11-02');
+contains('and so does the sheet\'s head', call($store, 'tracker_exam_get_test', ['id' => $rel]), 'Not out yet');
+putenv('TRACKER_NOW=2026-11-02 08:00');
+$sheet = render_exam_test($store, $store->examTest($rel), false);
+contains('on the day it is there, with its box', $sheet, '<textarea class="answer" id="a' . $r1 . '"');
+check('and takes answers', exam_guard_homework_write($store->examTestRow($rel)), null);
+contains('and today names it', call($store, 'tracker_today', []), 'One equation: weekday homework');
+call($store, 'tracker_exam_update_test', ['id' => $rel, 'action' => 'cancel']);
+
 echo "\n== O. the migration: sheets still out get their boxes ==\n";
 $oldPath = sys_get_temp_dir() . '/exam-test-old-' . getmypid() . '.db';
 @unlink($oldPath);

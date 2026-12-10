@@ -349,6 +349,11 @@ function render_exam_index(Store $store, bool $isParent): string
     $body .= '<div class="ex-list">';
     foreach ($tests as $t) {
         $hw  = exam_is_homework($t);
+        // A sheet set for a later day is not hers yet: it is not on her list.
+        $early = $hw && $t['status'] === 'ready' && !exam_homework_released($t);
+        if ($early && !$isParent) {
+            continue;
+        }
         $sub = [];
         $sub[] = $t['question_count'] . ' question' . ($t['question_count'] === 1 ? '' : 's');
         $sub[] = exam_marks_word($t['marks']);
@@ -360,7 +365,8 @@ function render_exam_index(Store $store, bool $isParent): string
             $sub[] = 'sat ' . $at . ($t['sat_minutes'] !== null ? ', ' . $t['sat_minutes'] . ' min' : '');
         }
         $when = $hw
-            ? 'due ' . h((string) $t['due_on']) . ($t['status'] === 'ready' && $t['due_on'] < tt_today() ? ' <b>overdue</b>' : '')
+            ? ($early ? 'shows ' . h((string) $t['scheduled_for']) . ' · ' : '')
+                . 'due ' . h((string) $t['due_on']) . ($t['status'] === 'ready' && $t['due_on'] < tt_today() ? ' <b>overdue</b>' : '')
             : h($t['scheduled_for']);
         $body .= '<a class="item" href="/exam/' . (int) $t['id'] . '" style="text-decoration:none">'
             . '<div class="grow"><strong>' . h($t['name']) . '</strong> ' . ex_test_status($t)
@@ -410,6 +416,14 @@ function hw_render(Store $store, array $t, array $names, bool $isParent): string
     $typed   = exam_is_typed($t);
     $today   = tt_today();
     $overdue = $status === 'ready' && (string) $t['due_on'] < $today;
+    if ($status === 'ready' && !exam_homework_released($t)) {
+        if (!$isParent) {
+            // Not out yet: she sees that it exists and when, and nothing of it.
+            return dash_shell($t['name'] . ' — homework', ex_head($t['name'], 'homework')
+                . '<div class="ex-front hw-front"><p class="ex-wait">This homework is set for <b>'
+                . h(tt_pretty((string) $t['scheduled_for'])) . '</b>. It opens on the day.</p></div>');
+        }
+    }
     $sub     = 'set ' . h(tt_pretty((string) $t['scheduled_for'])) . ' · due <span class="hw-due">' . h(tt_pretty((string) $t['due_on'])) . '</span> · '
         . ex_test_status($t) . ' · about ' . h(exam_minutes_word($t['duration_minutes'])) . ' · ' . h(exam_marks_word($t['marks']));
     $body = ex_head($t['name'], $sub);

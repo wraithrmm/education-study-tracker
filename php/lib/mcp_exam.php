@@ -126,7 +126,7 @@ function mcp_exam_tools(array $readOnly, array $write, array $isoDate, array $su
             'title' => 'Build a timed test, or set a homework, from vetted questions',
             'description' =>
                 "Creates one test for a date from vetted questions in subject sections. In its default mode, 'sitting', it is the timed paper: one duration, one timer, 'ready' and hidden until she presses Start on the portal. "
-                . "In mode 'homework' it is a sheet: the questions show on /exam/{id} from scheduled_for (the day it is set), each with an answer box (and a working box in maths and computer science) that saves as she types. No timer and no Start: she does it in as many sit-downs as she likes by due_on, presses Hand in, and it is marked from what she typed with tracker_exam_get_test then tracker_exam_mark_test. "
+                . "In mode 'homework' it is a sheet: the questions show on /exam/{id} from scheduled_for (the day it is set), each part with its own answer box that saves as she types. Before scheduled_for she cannot see the sheet at all, so a sheet may be set ahead of the lessons it checks, or on Friday to show on Monday. No timer and no Start: she does it in as many sit-downs as she likes by due_on, presses Hand in, and it is marked from what she typed with tracker_exam_get_test then tracker_exam_mark_test. "
                 . "on_paper: true sets the older kind of sheet instead: no boxes, done by hand, marked from photographs of her pages. Use it only when the parent asks for a handwritten sheet.\n\n"
                 . "USE WHEN: the parent's exam-question project is building the week's Wednesday paper (sitting), or the parent's tracker project is setting homework on a topic the week showed up (homework). "
                 . "Sections are in the order given; every question must be vetted, belong to its section's subject and be unused (a question is met once, in a paper or a homework, never both). "
@@ -413,6 +413,9 @@ function mcp_exam_test_head(array $t): array
             . ' · ' . $t['question_count'] . ' question' . ($t['question_count'] === 1 ? '' : 's')
             . ' · ' . exam_marks_word($t['marks']) . ' · about ' . exam_minutes_word($t['duration_minutes'])
             . ' · ' . (exam_is_typed($t) ? 'typed on the sheet' : 'on paper') . ' · /exam/' . $t['id']];
+        if ($t['status'] === 'ready' && !exam_homework_released($t)) {
+            $lines[] = 'Not out yet: she cannot see this sheet or type into it until ' . $t['scheduled_for'] . '.';
+        }
         if ($t['closed_at']) {
             $lines[] = 'Handed in ' . tt_local((string) $t['closed_at'])[0] . ' by ' . $t['closed_by']
                 . ($t['marked_at'] ? ', marked ' . tt_local((string) $t['marked_at'])[0] : '') . '.';
@@ -1116,7 +1119,9 @@ function mcp_exam_call(Store $store, string $name, array $a): array
                         . ($t['status'] === 'closed' ? (exam_is_typed($t)
                             ? ' · READY FOR MARKING from her typed answers (tracker_exam_get_test, then tracker_exam_mark_test)'
                             : ' · READY FOR MARKING from the photographs (tracker_exam_get_test, then tracker_exam_mark_test)') : '')
-                        . ($t['status'] === 'ready' ? " · sheet: /exam/{$t['id']}" . ($t['due_on'] < tt_today() ? ' · OVERDUE' : '') : '');
+                        . ($t['status'] === 'ready' ? (exam_homework_released($t)
+                            ? " · sheet: /exam/{$t['id']}" . ($t['due_on'] < tt_today() ? ' · OVERDUE' : '')
+                            : " · NOT OUT YET: she cannot see it until {$t['scheduled_for']}") : '');
                     continue;
                 }
                 $when = '';

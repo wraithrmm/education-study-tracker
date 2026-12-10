@@ -6716,9 +6716,12 @@ final class Store
      */
     public function examHomeworkOwed(?string $dueBy = null): array
     {
+        // Owed means out: a sheet set for a later day is not hers yet, so it
+        // is on no board and in no "homework out" list until that day.
         $rows = array_filter(
             $this->listExamTests(['mode' => 'homework']),
             static fn(array $t): bool => in_array($t['status'], ['ready', 'closed'], true)
+                && exam_homework_released($t)
                 && ($dueBy === null || (string) $t['due_on'] <= $dueBy)
         );
         $rows = array_values($rows);

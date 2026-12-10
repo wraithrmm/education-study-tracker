@@ -475,6 +475,21 @@ for a "define" question. So on a set, typed sheet:
 - Hand in asks once, and names the answers that are still empty.
 - Handed in, the page tells her what happens next.
 
+**Out from the day it is set.** `exam_homework_released()` is `scheduled_for`
+on or before today. Before that the student's page says when the sheet
+opens and shows none of it, the answer and hand-in writes are refused, and
+the sheet is absent from her `/exam` list, the board's homework line and
+`tracker_today`. The parent sees it everywhere, marked "shows <date>", and
+`tracker_exam_list_tests` says `NOT OUT YET`. §9 said the questions showed
+"from the day it is set"; nothing enforced it, so a unit's sheet written a
+week ahead was in front of her before the lessons.
+
+**One subject per sheet.** Parent decision, 10 December 2026: homework is set
+as several short single-subject sheets rather than one long one, each handed
+in and marked on its own. Nothing in the service changes for this; the Friday
+task and `homework.md` carry it, and `homework-session` lets her choose which
+to do first.
+
 **Known limits.** Handwriting is not practised here any more: the Tuesday
 timed handwritten block is where that lives. Diagrams cannot be typed, as in
 a sitting. Time per question is what the page measured while a box had focus,

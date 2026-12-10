@@ -529,6 +529,10 @@ if (preg_match('#^/exam/(\d+)(?:/(start|answer|submit|handin))?$#', $path, $m)) 
         if (!exam_is_homework($test) || $test['status'] !== 'ready') {
             parent_redirect("/exam/$examId");
         }
+        // A sheet that is not out yet has nothing in it to hand in.
+        if (!$isParent && !exam_homework_released($test)) {
+            parent_redirect("/exam/$examId");
+        }
         $store->handInHomework($examId, $isParent ? 'parent' : 'student');
         parent_redirect("/exam/$examId");
     }

@@ -34,8 +34,15 @@ out.
   `tracker_get_state(subject)` and `tracker_review_queue(subject)` first; the `watch` text is
   the brief.
 - Never on a topic untaught, and never to cover a missed block — a miss stays a miss.
-- At most one sheet per subject per due date (the service refuses a second). Keep it short:
-  about 25 minutes, 10–15 marks, four to six questions, scaffold withdrawn across them.
+- **One subject per sheet, and short** (parent decision, 10 Dec 2026): about 20 to 35 minutes,
+  10 to 20 marks, four to six questions, scaffold withdrawn across them. A week's homework is
+  several small sheets, never one long one: each is handed in and marked on its own, so she gets
+  her marks for maths when the maths is done and is never facing two hours in one piece.
+- At most one sheet per subject per due date (the service refuses a second).
+- **A sheet is hers from `scheduled_for`.** Before that day she cannot see it, it is on no
+  list, and it takes no answers. So a unit's sheet can be set ahead of the lessons it checks,
+  and a weekday sheet set on Friday to show on Monday. Never have more out at once than she can
+  finish before the next lot shows.
 
 ## Setting it — five calls
 

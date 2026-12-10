@@ -161,6 +161,17 @@ function exam_is_typed(array $test): bool
     return !exam_is_homework($test) || !empty($test['typed']);
 }
 
+/**
+ * Is a homework out yet? A sheet is hers from the day it is set
+ * (`scheduled_for`). Before that it is the parent's: a unit's sheet is
+ * written ahead of the lessons it checks, and a weekday sheet is written on
+ * Friday to show on Monday, and neither should be in front of her early.
+ */
+function exam_homework_released(array $test): bool
+{
+    return (string) ($test['scheduled_for'] ?? '') <= tt_today();
+}
+
 /** A homework done by hand, whose answers exist only on her pages. */
 function exam_on_paper(array $test): bool
 {
@@ -291,6 +302,9 @@ function exam_guard_homework_write(array $test): ?string
     }
     if (exam_on_paper($test)) {
         return 'this homework is done on paper';
+    }
+    if (!exam_homework_released($test)) {
+        return 'this homework is not out until ' . ($test['scheduled_for'] ?? 'later');
     }
     if (($test['status'] ?? '') !== 'ready') {
         return 'the homework is ' . exam_status_word($test) . ', and can no longer be changed';
