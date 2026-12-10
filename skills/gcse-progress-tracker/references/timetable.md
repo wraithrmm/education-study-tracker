@@ -119,7 +119,8 @@ missed block earlier in the day. Then:
   reproach, and then it is her call: on a day with a block for this subject, the block runs; on
   a day with none (the weekend, usually), say plainly that the sheet comes first, because an
   extra session does not replace it, and teach only if she still chooses the lesson. A sheet
-  shown as `READY FOR MARKING` is with Dad and is not mentioned.
+  shown as `READY FOR MARKING` is owed its photographs: one line, that uploading them in her
+  Homework project gets it marked.
 - **The sheet is never this session's work.** Never print, hint at or work one of its
   questions, never re-set its items, never count the lesson as the homework, and never resolve
   an UNFINISHED item that names a homework sheet: say it is still owed and point her to the

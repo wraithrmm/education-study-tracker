@@ -74,7 +74,7 @@ keeps skill releases apart from anything the service might tag later.
 | `spanish-maintenance-session` | student | The short Spanish slot, logged as practice and as a session that moves its topics |
 | `retrieval-block-session` | student | Any retrieval block: item selection, interleaving, the blanks script |
 | `exam-practice-session` | student | The weekly timed paper: sitting it, then marking it; pointing her at a homework sheet |
-| `homework-session` | student | The homework sheet she owes: opens on it, stays with her on paper, hand-in, logs the sit-down; never marks |
+| `homework-session` | student | The homework sheet she owes: opens on it, stays with her on paper, hand-in, marks it from the photographs she uploads, logs the sit-down and the marks |
 | `gcse-maths-marker` | parent | Marks an AQA 8300 paper against its scheme |
 | `gcse-english-marker` | parent | Marks 8700 and 8702 against level descriptors |
 | `gcse-cs-marker` | parent | Marks 8525, both components |

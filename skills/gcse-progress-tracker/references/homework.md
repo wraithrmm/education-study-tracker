@@ -7,12 +7,20 @@ work — on paper, by hand, over a weekend, handed in as photographs — and tha
 part a timed test cannot hold. So a homework is a test row in `mode: "homework"`, and it never
 passes through `open`.
 
-Setting and marking run **in the parent's project only**, from the tracker chat. Doing the sheet
-is hers, in her **Homework project**: `homework-session` opens every conversation there on the
-sheet that is out, stays with her while she works on paper, and logs the sit-down. Every lesson
-skill names a `set` sheet in its first message (`timetable.md`, "Opening"), and
-`exam-practice-session` Mode C points her at it when she asks in the exam project. None of them
-marks it, checks an answer on it, or works one of its questions.
+Setting runs **in the parent's project only**. Doing the sheet is hers, in her **Homework
+project**: `homework-session` opens every conversation there on the sheet that is out, stays with
+her while she works on paper, and logs the sit-down. **Marking happens there too, at hand-in**
+(parent decision, 10 Dec 2026): she uploads a photo of every page in that chat, presses Handed
+in, and `homework-session` marks the sheet from the photographs in the same conversation, by
+"Marking from the photographs" below. The parent does not mark, and the photographs do not go
+through him. The parent's side keeps two jobs: a daily scheduled task ("Mark Paige's homework")
+adjudicates every sheet marked that day and marks any sheet whose photographs reached the parent
+by email instead; and this project can mark a sheet from photographs pasted into its chat.
+
+Every lesson skill names a `set` sheet in its first message (`timetable.md`, "Opening"), and
+`exam-practice-session` Mode C points her at it when she asks in the exam project. Neither marks
+it, and nothing anywhere checks an answer on a sheet or works one of its questions while it is
+out.
 
 ## When to set one
 
@@ -40,8 +48,9 @@ marks it, checks an answer on it, or works one of its questions.
    minutes_guide }], note)`. No `block_key`. The **instructions are read by her on the sheet**,
    so unlike a paper they may say why: one plain sentence on what the week showed, then the
    rules (on paper, by hand; no calculator or notes; about N minutes with a visible timer; every
-   line of working; the safe first line if one looks hard), then "photograph every page and give
-   the photos to Dad". Name it for the topic: `Straight lines: weekend homework`.
+   line of working; the safe first line if one looks hard), then "when you are done, open your
+   Homework project, upload a photo of every page there and press Handed in: it is marked
+   straight away". Name it for the topic: `Straight lines: weekend homework`.
 4. **Read it back.** `tracker_exam_get_test(id, include_bank: true)` — the sheet as she will see
    it, with the schemes.
 5. **Tell the parent** the link (`/exam/<id>`), the due date, the marks, and one line per
@@ -53,10 +62,14 @@ Nothing is pasted into a chat she can read; the sheet is on the page.
 
 ## Handing in
 
-She photographs every page and gives them to the parent, and presses **Handed in** on the sheet
-(or does not — the record does not depend on it). The parent pastes the photographs into the
-tracker chat. If the sheet is still `set`, marking hands it in; to record the hand-in first,
-`tracker_exam_update_test(id, action: "hand_in", fields: { handed_in_on: <date> })`.
+She photographs every page, uploads the photographs in her Homework project and presses
+**Handed in** on the sheet. `homework-session` checks the pages (readable, every question
+accounted for) before she presses it, records the hand-in itself with
+`tracker_exam_update_test(id, action: "hand_in")` if the press did not register, and marks the
+sheet in that conversation. A sheet handed in with no photographs uploaded stays `READY FOR
+MARKING`: her next Homework conversation opens by asking for them. Photographs that reach the
+parent instead (emailed, or pasted into the tracker chat) are marked on the parent's side by the
+same steps.
 
 `tracker_today` lists every sheet out (and on a Saturday that is most of what it says);
 `tracker_exam_list_tests(mode: "homework")` shows set, handed in and marked, with `OVERDUE` and
@@ -71,7 +84,14 @@ leads that subject's review queue until a later sit-down or the marking session 
 
 ## Marking from the photographs
 
-1. `tracker_exam_get_test(id, include_bank: true)` — every question with its scheme beside it.
+The same five steps wherever the marking runs: in her Homework project at hand-in
+(`homework-session`), in the daily scheduled task, or in the parent's chat. In her project the
+schemes and model answers are for marking only and are never shown to her; what she is told is
+the marks and the `student_feedback` lines.
+
+1. `tracker_exam_get_test(id)` on a handed-in sheet returns every question with its scheme
+   beside it. The parent's side may pass `include_bank: true` for a sheet still `set` whose
+   photographs have arrived; her project never does, and hands the sheet in first.
 2. Read her pages. Mark each question against its scheme in the subject marker's convention
    (`gcse-maths-marker` for M/A/B marks and follow-through; the English and CS markers for
    theirs). The marks are for the lines, as the sheet told her: credit method marks that are
@@ -91,22 +111,28 @@ leads that subject's review queue until a later sit-down or the marking session 
    under the parent rule. **No `exam-skills` session**: a homework is not a timed sitting. If
    `tracker_review_queue(subject)` shows an UNFINISHED item naming this sheet (left by a
    `homework-session` sit-down that stopped before hand-in), pass `resolves: [<that session's
-   id>]` on this call: the marked sheet is what closes it. Where a sit-down logged a method
+   id>]` on this call: the marked sheet is what closes it. Never guess at handwriting to give or
+   to deny a mark: a question that cannot be read is photographed again before the sheet is
+   marked, and a sheet is never part-marked. Where a sit-down logged a method
    taught on a different example for a question, say so in that question's marker `note`, so
    the Friday adjudication can see that the question had help beside it.
-5. Read back `tracker_history(subject, weeks: 1)`; tell the parent the marks and what the sheet
-   showed against the brief it was set for. She reads her marks and the feedback lines on the
-   sheet.
+5. Read back `tracker_exam_get_test(id)` and `tracker_history(subject, weeks: 1)`. In her
+   project, tell her the marks and the feedback lines; on the parent's side, tell the parent the
+   marks and what the sheet showed against the brief it was set for. Her marks and the feedback
+   lines are on the sheet either way.
 
 ## Adjudicating
 
-In the Friday `parent-weekly-review`, a homework marked that week is adjudicated under
-"Adjudicating the Wednesday paper" with the same table: one question is one occasion of unaided
-evidence on its first ref (no notes, no calculator was the rule), so it promotes only where one
-occasion may decide or where it completes evidence already on the trail, and a knowledge loss on
-a `secure` topic demotes. Evidence lines begin `adjudicated homework #<id> Q<label>:`. The
-`why:` is the sheet's own instructions and the loose end it was set on; there are no `why:` tags
-to read. Idempotent as for a paper.
+Marking records facts and moves no status (bar a `notstarted` topic she answered on).
+Adjudication is the parent's side and does not wait for Friday: the daily scheduled task
+adjudicates every homework marked and not yet adjudicated, under "Adjudicating the Wednesday
+paper" with the same table: one question is one occasion of unaided evidence on its first ref
+(no notes, no calculator was the rule), so it promotes only where one occasion may decide or
+where it completes evidence already on the trail, and a knowledge loss on a `secure` topic
+demotes. Evidence lines begin `adjudicated homework #<id> Q<label>:`. The `why:` is the sheet's
+own instructions and the loose end it was set on; there are no `why:` tags to read. Idempotent
+as for a paper, so the Friday `parent-weekly-review` reaching the same sheet finds nothing left
+to do, and adjudicates it itself if the task did not run.
 
 The `HOMEWORK` block of `tracker_week_report(week)` lists every sheet due that week with its
 status and marks; a sheet `OVERDUE, nothing handed in` is reported as a miss in waiting, not

@@ -27,7 +27,7 @@ A named week (`2026-W37`) → that week. Say which week at the top of the output
    Wednesday sitting: status, minutes sat against the duration, who closed it, and once marked
    the section marks with blanks). `HOMEWORK` (one line per sheet due that week: set, handed in
    or marked, with its marks and non-attempts once marked; `OVERDUE, nothing handed in` is a
-   miss in waiting and `READY FOR MARKING` is the parent's to do before the review is written). `REVIEWS THIS WEEK` (one line per
+   miss in waiting and `READY FOR MARKING` means it is handed in and her photographs have not been uploaded in her Homework project: reported as unmarked and waiting for them, never marked by the parent). `REVIEWS THIS WEEK` (one line per
    taught session: readiness and one-sentence, plus any `REVIEW MISSING`). `SIGNAL MOVEMENT`
    (signals opened, strengthened, resolved or refuted). `SYNTHESIS` (whether this week's
    synthesis has been saved, its version and stage — on a Friday it will not have been; it runs

@@ -345,13 +345,15 @@ purpose:
 - The **instructions are hers to read on the sheet**, so they may say why it was set, in one
   plain sentence, then the rules (on paper, by hand; no calculator or notes; about N minutes
   with a visible timer; every line of working; the safe first line) and what to do when done
-  (photograph every page and give the photos to Dad). No `why:` tags are needed; the sheet
+  (open the Homework project, upload a photo of every page there and press Handed in: it is
+  marked straight away). No `why:` tags are needed; the sheet
   carries its reason.
 - **Nothing is hidden**: the questions show at `/exam/<id>` from `scheduled_for`. Do not set a
   sheet from questions the weekly build is counting on.
 
-Marking a homework is the parent's tracker project, from the photographs
-(`gcse-progress-tracker/references/homework.md`); this project does not mark it. The unattended
+Marking a homework is `homework-session`'s, in her Homework project, from the photographs she
+uploads at hand-in (`gcse-progress-tracker/references/homework.md`); this project does not mark
+it. The unattended
 build never sets homework: a sheet is a decision made on a loose end the parent has read.
 
 ## Keeping the bank healthy
