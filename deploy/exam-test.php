@@ -91,7 +91,7 @@ register_shutdown_function(static function () use ($dbPath) {
 });
 
 echo "== schema ==\n";
-check('a fresh database reaches schema 17', $store->meta('schema_version'), '17');
+check('a fresh database reaches schema 18', $store->meta('schema_version'), '18');
 $tables = array_column($store->db->query("SELECT name FROM sqlite_master WHERE type = 'table'")->fetchAll(), 'name');
 foreach (['exam_questions', 'exam_tests', 'exam_test_questions', 'exam_answers'] as $t) {
     check("table $t exists", in_array($t, $tables, true), true);
@@ -512,12 +512,12 @@ $reply = call($store, 'tracker_exam_update_question', ['id' => $q2, 'action' => 
 contains('but can otherwise be corrected', $reply, 'The attempt written at marking keeps its copy');
 check('and stays marked', $store->examQuestion($q2)['status'], 'marked');
 
-echo "\n== M. homework: the same bank, on paper ==\n";
+echo "\n== M. homework set on paper: the same bank, marked from photographs ==\n";
 putenv('TRACKER_NOW=2026-10-09 18:00');
 check('a sitting answer typed "skip" and declared not attempted is blank', exam_answer_blank(['answer' => 'skip', 'not_attempted' => true]), true);
 check('a sitting answer with text and no declaration is not', exam_answer_blank(['answer' => 'x = 5', 'not_attempted' => false]), false);
-check('a homework question not yet marked is not blank', exam_answer_blank(null, 'homework'), false);
-check('a homework question the marker declared is', exam_answer_blank(['answer' => null, 'not_attempted' => true], 'homework'), true);
+check('a paper homework question not yet marked is not blank', exam_answer_blank(null, true), false);
+check('a paper homework question the marker declared is', exam_answer_blank(['answer' => null, 'not_attempted' => true], true), true);
 $reply = call($store, 'tracker_exam_add_questions', ['questions' => [
     $q('hw-m1', 'maths', ['A17'], 2, ['question_md' => 'A line has the equation y = 3x + 4. Work out y when x = 0, 1, 2 and 5. Write each sum.', 'mark_scheme_md' => 'B2 for all four correct (4, 7, 10, 19); B1 for two or three', 'model_answer_md' => '4, 7, 10, 19']),
     $q('hw-m2', 'maths', ['A4'], 3, ['question_md' => 'A line passes through (0, 4) and (2, 14). Work out the gradient, then write the equation of the line.', 'mark_scheme_md' => 'M1 for (14 − 4)/(2 − 0); A1 gradient 5; A1 y = 5x + 4', 'model_answer_md' => 'gradient 5, y = 5x + 4']),
@@ -528,7 +528,7 @@ $reply = call($store, 'tracker_exam_add_questions', ['questions' => [
 foreach ([$h1, $h2, $h3, $h4] as $id) {
     call($store, 'tracker_exam_update_question', ['id' => $id, 'action' => 'vet']);
 }
-$hwArgs = ['name' => 'Straight lines: weekend homework', 'mode' => 'homework', 'scheduled_for' => '2026-10-09', 'due_on' => '2026-10-11',
+$hwArgs = ['name' => 'Straight lines: weekend homework', 'mode' => 'homework', 'on_paper' => true, 'scheduled_for' => '2026-10-09', 'due_on' => '2026-10-11',
     'duration_minutes' => 25, 'instructions' => "On Tuesday the two numbers in a line's equation were getting swapped. These questions make that stick.\nOn paper, by hand. No calculator. Write every line of working.",
     'sections' => [['subject' => 'maths', 'question_ids' => [$h1, $h2]]]];
 $reply = call($store, 'tracker_exam_schedule_test', array_diff_key($hwArgs, ['due_on' => 1]));
@@ -537,7 +537,7 @@ $reply = call($store, 'tracker_exam_schedule_test', array_replace($hwArgs, ['due
 contains('due before set is refused', $reply, 'before scheduled_for');
 $reply = call($store, 'tracker_exam_schedule_test', array_replace($hwArgs, ['block_key' => 3]));
 contains('a homework takes no block', $reply, 'takes no block_key');
-$reply = call($store, 'tracker_exam_schedule_test', array_replace($hwArgs, ['mode' => 'sitting', 'duration_minutes' => 30]));
+$reply = call($store, 'tracker_exam_schedule_test', array_replace(array_diff_key($hwArgs, ['on_paper' => 1]), ['mode' => 'sitting', 'duration_minutes' => 30]));
 contains('a sitting takes no due date', $reply, 'due_on is for mode homework');
 $reply = call($store, 'tracker_exam_schedule_test', array_replace($hwArgs, ['duration_minutes' => 4]));
 contains('the guide has its own range', $reply, 'duration_minutes');
@@ -546,7 +546,7 @@ check('and nothing was written by the refusals', count($store->listExamTests(['m
 $reply = call($store, 'tracker_exam_schedule_test', $hwArgs);
 contains('a homework is set', $reply, 'set for 2026-10-09, due 2026-10-11: 2 questions, 5 marks, about 25 min, on paper.');
 contains('and the reply says where the sheet is', $reply, 'The sheet is on /exam/');
-contains('and how it comes back', $reply, 'photographs every page and hands them in');
+contains('and how it comes back', $reply, 'uploads a photograph of every page in her Homework project');
 preg_match('/Homework #(\d+)/', $reply, $m);
 $hw = (int) $m[1];
 check('its questions are scheduled', [$store->examQuestion($h1)['status'], $store->examQuestion($h2)['status']], ['scheduled', 'scheduled']);
@@ -578,7 +578,7 @@ $reply = call($store, 'tracker_exam_update_test', ['id' => 1, 'action' => 'hand_
 contains('a sitting is not handed in through the tool', $reply, 'timed sitting');
 
 $list = call($store, 'tracker_exam_list_tests', ['mode' => 'homework']);
-contains('the list names the homework in its own words', $list, "#$hw Straight lines: weekend homework — homework · set 2026-10-09, due 2026-10-11 · set · 2 q · 5 marks · about 25 min · sheet: /exam/$hw");
+contains('the list names the homework in its own words', $list, "#$hw Straight lines: weekend homework — homework · set 2026-10-09, due 2026-10-11 · set · 2 q · 5 marks · about 25 min · on paper · sheet: /exam/$hw");
 lacks('and no sitting', $list, 'Week 39');
 $list = call($store, 'tracker_exam_list_tests', ['mode' => 'sitting']);
 lacks('the sitting list has no homework', $list, 'Straight lines');
@@ -667,7 +667,7 @@ $today = call($store, 'tracker_today', []);
 lacks('nothing is owed any more', $today, 'Homework out:');
 
 // A second sheet: handed in through the tool, then overdue reporting.
-$reply = call($store, 'tracker_exam_schedule_test', ['name' => 'Rearranging: one more go', 'mode' => 'homework', 'scheduled_for' => '2026-10-12', 'due_on' => '2026-10-13',
+$reply = call($store, 'tracker_exam_schedule_test', ['name' => 'Rearranging: one more go', 'mode' => 'homework', 'on_paper' => true, 'scheduled_for' => '2026-10-12', 'due_on' => '2026-10-13',
     'duration_minutes' => 15, 'sections' => [['subject' => 'maths', 'question_ids' => [$h3]]]]);
 preg_match('/Homework #(\d+)/', $reply, $m);
 $hw3 = (int) $m[1];
@@ -690,6 +690,166 @@ $reply = call($store, 'tracker_exam_mark_test', ['id' => $hw3, 'marks' => [['que
 contains('marked from the photographs', $reply, "Homework #$hw3 \"Rearranging: one more go\" marked. Handed in 2026-10-13.");
 $reply = call($store, 'tracker_exam_update_test', ['id' => $hw3, 'action' => 'cancel']);
 contains('a marked homework cannot be cancelled', $reply, 'its attempts are the record');
+
+echo "\n== N. homework typed on the sheet ==\n";
+putenv('TRACKER_NOW=2026-10-16 18:00');
+$reply = call($store, 'tracker_exam_add_questions', ['questions' => [
+    $q('ty-m1', 'maths', ['A17'], 2, ['question_md' => 'A line has the equation y = 2x + 5. Work out y when x = 0, 1, 2 and 6. Write each sum.', 'mark_scheme_md' => 'B2 for all four correct (5, 7, 9, 17); B1 for two or three', 'model_answer_md' => '5, 7, 9, 17']),
+    $q('ty-m2', 'maths', ['A4'], 3, ['question_md' => 'A line passes through (0, 1) and (3, 13). Work out the gradient, then write the equation of the line.', 'mark_scheme_md' => 'M1 for (13 − 1)/(3 − 0); A1 gradient 4; A1 y = 4x + 1', 'model_answer_md' => 'gradient 4, y = 4x + 1']),
+    $q('ty-l1', 'english-language', ['L2'], 4, ['question_md' => 'Write one paragraph on how the writer presents the storm.', 'mark_scheme_md' => 'Level 2 (3-4) clear; Level 1 (1-2) simple.', 'paper_style' => '8700/1']),
+    $q('ty-m3', 'maths', ['A17'], 1, ['question_md' => 'Write down the gradient of y = 7x − 2.', 'mark_scheme_md' => 'B1 for 7']),
+]]);
+[$t1, $t2, $t3, $t4] = ids($reply);
+foreach ([$t1, $t2, $t3, $t4] as $id) {
+    call($store, 'tracker_exam_update_question', ['id' => $id, 'action' => 'vet']);
+}
+$reply = call($store, 'tracker_exam_schedule_test', ['name' => 'Stray flag', 'scheduled_for' => '2026-10-21', 'duration_minutes' => 30, 'on_paper' => true,
+    'sections' => [['subject' => 'maths', 'question_ids' => [$t4]]]]);
+contains('on_paper is a homework matter', $reply, 'on_paper is for mode homework');
+$reply = call($store, 'tracker_exam_schedule_test', ['name' => 'Lines and a storm: weekend homework', 'mode' => 'homework', 'scheduled_for' => '2026-10-16', 'due_on' => '2026-10-18',
+    'duration_minutes' => 30, 'instructions' => "This week you learned to read a line's equation. This shows you can do it on your own.\nType your answers into the sheet. No calculator, no notes.",
+    'sections' => [['subject' => 'maths', 'question_ids' => [$t1, $t2], 'minutes_guide' => 15], ['subject' => 'english-language', 'question_ids' => [$t3], 'minutes_guide' => 15]]]);
+contains('a homework is typed unless it is set on paper', $reply, 'set for 2026-10-16, due 2026-10-18: 3 questions, 9 marks, about 30 min, typed on the sheet.');
+contains('and the reply says how it is answered', $reply, 'an answer box per question');
+contains('and how it is marked', $reply, 'marked from what she typed');
+preg_match('/Homework #(\d+)/', $reply, $m);
+$ty = (int) $m[1];
+check('stored typed', $store->examTestRow($ty)['typed'], true);
+check('where the paper sheet is not', $store->examTestRow($hw)['typed'], false);
+$list = call($store, 'tracker_exam_list_tests', ['mode' => 'homework', 'status' => 'ready']);
+contains('the list does not call it paper', $list, "#$ty Lines and a storm: weekend homework — homework · set 2026-10-16, due 2026-10-18 · set · 3 q · 9 marks · about 30 min · sheet: /exam/$ty");
+
+$sheet = render_exam_test($store, $store->examTest($ty), false);
+contains('the sheet has an answer box per question', $sheet, '<textarea class="answer" id="a' . $t2 . '"');
+contains('a working box in maths', $sheet, '<textarea class="working" id="w' . $t1 . '"');
+lacks('and none in English', $sheet, 'id="w' . $t3 . '"');
+contains('it is wired to save', $sheet, 'data-typed="1" data-answer-url="/exam/' . $ty . '/answer"');
+contains('and has a Hand in button', $sheet, '<button type="submit">Hand in</button>');
+lacks('no ticks', $sheet, 'class="hw-tick"');
+lacks('no Start', $sheet, "/exam/$ty/start");
+lacks('no timer', $sheet, 'role="timer"');
+lacks('and no scheme', $sheet, 'B2 for all four');
+lacks('nor a word about photographs', $sheet, 'hotograph');
+
+check('the boxes take answers while the sheet is set', exam_guard_homework_write($store->examTestRow($ty)), null);
+contains('a sitting is not written to this way', (string) exam_guard_homework_write($store->examTestRow(1)), 'not a homework');
+$store->saveExamAnswer($ty, $t1, ['answer' => '5, 7, 9, 17', 'working' => "2×0+5 = 5\n2×6+5 = 17", 'time_spent_seconds' => 120]);
+$store->saveExamAnswer($ty, $t3, ['answer' => 'The writer presents the storm as an animal attacking the tent.', 'time_spent_seconds' => 300]);
+$sheet = render_exam_test($store, $store->examTest($ty), false);
+contains('a reload brings her answers back', $sheet, '5, 7, 9, 17</textarea>');
+contains('and her working', $sheet, "2×0+5 = 5\n2×6+5 = 17</textarea>");
+
+$get = call($store, 'tracker_exam_get_test', ['id' => $ty]);
+contains('get_test withholds the schemes while it is out', $get, 'withheld while the homework is out');
+contains('and says when they come', $get, 'once she has pressed Hand in');
+lacks('with no scheme', $get, 'B2 for all four');
+lacks('and no half-finished answers', $get, '5, 7, 9, 17');
+$get = call($store, 'tracker_exam_get_test', ['id' => $ty, 'include_bank' => true]);
+contains('the parent can read the schemes early', $get, 'B2 for all four');
+contains('and is told it is not handed in', $get, 'Set and not yet handed in. Her answers so far are saved on the sheet');
+$reply = call($store, 'tracker_exam_mark_test', ['id' => $ty, 'marks' => [
+    ['question_id' => $t1, 'score' => 2], ['question_id' => $t2, 'score' => 0], ['question_id' => $t3, 'score' => 3]]]);
+contains('a typed sheet is not marked before she hands it in', $reply, 'is still set');
+check('and the refusal closed nothing', $store->examTestRow($ty)['status'], 'ready');
+$reply = call($store, 'tracker_exam_update_test', ['id' => $ty, 'action' => 'edit', 'fields' => ['on_paper' => true]]);
+contains('a sheet she has typed into stays typed', $reply, 'already has typed answers');
+check('really', $store->examTestRow($ty)['typed'], true);
+
+putenv('TRACKER_NOW=2026-10-17 10:00');
+$store->handInHomework($ty, 'student');
+$row = $store->examTestRow($ty);
+check('her Hand in closes it', [$row['status'], $row['closed_by']], ['closed', 'student']);
+contains('and shuts the boxes', (string) exam_guard_homework_write($row), 'handed in, and can no longer be changed');
+$today = call($store, 'tracker_today', []);
+contains('today names it ready for marking from what she typed', $today, 'READY FOR MARKING from her typed answers');
+$list = call($store, 'tracker_exam_list_tests', ['mode' => 'homework', 'status' => 'closed']);
+contains('and so does the list', $list, 'READY FOR MARKING from her typed answers (tracker_exam_get_test, then tracker_exam_mark_test)');
+$get = call($store, 'tracker_exam_get_test', ['id' => $ty]);
+contains('handed in, get_test says how to mark it', $get, 'READY FOR MARKING: mark each typed answer');
+contains('shows what she typed', $get, 'ANSWER: 5, 7, 9, 17');
+contains('her working', $get, 'WORKING: 2×0+5 = 5');
+contains('the empty box', $get, 'ANSWER: (blank)');
+contains('and the scheme, with no include_bank', $get, 'MARK SCHEME: B2 for all four');
+$sheet = render_exam_test($store, $store->examTest($ty), false);
+contains('her page shows her answers', $sheet, '<small>Your answer</small>5, 7, 9, 17');
+contains('the one she left', $sheet, 'Left blank');
+lacks('read-only', $sheet, '<textarea');
+lacks('and still no scheme', $sheet, 'B2 for all four');
+
+$reply = call($store, 'tracker_exam_mark_test', ['id' => $ty, 'marks' => [
+    ['question_id' => $t1, 'score' => 2, 'answer' => 'five, seven, nine, seventeen'], ['question_id' => $t2, 'score' => 0], ['question_id' => $t3, 'score' => 3]]]);
+contains('what she typed is not overwritten by the marker', $reply, 'already has the answer she typed');
+$reply = call($store, 'tracker_exam_mark_test', ['id' => $ty, 'note' => 'Two sit-downs.', 'marks' => [
+    ['question_id' => $t1, 'score' => 2, 'student_feedback' => 'All four right with the sums typed. That is the habit.'],
+    ['question_id' => $t2, 'score' => 0, 'note' => 'Box empty.', 'student_feedback' => 'Left blank. The gradient sum is always a safe first line.'],
+    ['question_id' => $t3, 'score' => 3, 'note' => 'Level 2: clear, one word picked out.', 'student_feedback' => 'Clear point with a quotation. Say how the reader feels, and why.'],
+]]);
+contains('a typed homework is marked', $reply, "Homework #$ty \"Lines and a storm: weekend homework\" marked. Handed in 2026-10-17 (due 2026-10-18).");
+contains('one attempt for maths, the empty box a blank', $reply, '- maths: 2/5 over 2 questions, 1 blank — attempt #');
+contains('one for English', $reply, '- english-language: 3/4 over 1 question, 0 blank — attempt #');
+contains('question by question', $reply, "- Q2 maths A4 0/3 · BLANK");
+contains('and no technique session is asked for', $reply, 'No exam-skills session');
+$row = $store->examTestRow($ty);
+check('the row is marked and the hand-in stays hers', [$row['status'], $row['closed_by'], tt_local((string) $row['closed_at'])[0]], ['marked', 'student', '2026-10-17']);
+preg_match('/maths: .*attempt #(\d+)/', $reply, $m);
+$att = $store->getAttempt('maths', (int) $m[1]);
+check('the attempt is a check dated the hand-in day', [$att['kind'], $att['date']], ['check', '2026-10-17']);
+contains('and says it was typed', (string) $att['note'], 'typed on the sheet');
+check('with the blank counted', (int) $att['papers'][0]['blanks'], 1);
+$aq = $store->listQuestions((int) $att['papers'][0]['id']);
+check('her answer and working are the attempt\'s answer', $aq[0]['answer'], "5, 7, 9, 17\n\nWorking:\n2×0+5 = 5\n2×6+5 = 17");
+check('and the empty box says so', $aq[1]['answer'], '(blank)');
+$sheet = render_exam_test($store, $store->examTest($ty), false);
+contains('the marked sheet shows the score', $sheet, '2 / 2');
+contains('her answer', $sheet, '<small>Your answer</small>5, 7, 9, 17');
+contains('and the feedback', $sheet, 'safe first line');
+lacks('with no talk of photographs', $sheet, 'as read from the photo');
+lacks('and not the marker\'s note', $sheet, 'Box empty');
+$reply = call($store, 'tracker_week_report', ['date' => '2026-10-16']);
+contains('the week report carries the marks', $reply, 'marked, handed in 2026-10-17: maths 2/5 (1 not attempted) · english-language 3/4');
+
+// A set sheet with nothing typed may still be switched to paper, and back.
+$reply = call($store, 'tracker_exam_schedule_test', ['name' => 'Gradient: one line', 'mode' => 'homework', 'scheduled_for' => '2026-10-17', 'due_on' => '2026-10-19',
+    'duration_minutes' => 5, 'sections' => [['subject' => 'maths', 'question_ids' => [$t4]]]]);
+preg_match('/Homework #(\d+)/', $reply, $m);
+$ty2 = (int) $m[1];
+$reply = call($store, 'tracker_exam_update_test', ['id' => $ty2, 'action' => 'edit', 'fields' => ['on_paper' => true]]);
+contains('an untouched sheet can go to paper', $reply, "Homework #$ty2 edited (on_paper).");
+contains('and the head says so', $reply, '· on paper ·');
+contains('then the boxes are shut', (string) exam_guard_homework_write($store->examTestRow($ty2)), 'done on paper');
+$reply = call($store, 'tracker_exam_update_test', ['id' => $ty2, 'action' => 'edit', 'fields' => ['on_paper' => false]]);
+contains('and back again', $reply, '· typed on the sheet ·');
+call($store, 'tracker_exam_update_test', ['id' => $ty2, 'action' => 'cancel']);
+
+
+echo "\n== O. the migration: sheets still out get their boxes ==\n";
+$oldPath = sys_get_temp_dir() . '/exam-test-old-' . getmypid() . '.db';
+@unlink($oldPath);
+$old = new Store($oldPath);
+unset($old);
+$pdo = new PDO('sqlite:' . $oldPath);
+$pdo->exec('ALTER TABLE exam_tests DROP COLUMN typed');
+$pdo->exec("UPDATE meta SET value = '17' WHERE key = 'schema_version'");
+$pdo->exec("INSERT INTO exam_tests (name, scheduled_for, duration_minutes, status, mode, due_on) VALUES
+    ('Still out', '2026-12-09', 40, 'ready', 'homework', '2026-12-12'),
+    ('Handed in on paper', '2026-12-04', 120, 'closed', 'homework', '2026-12-06'),
+    ('Marked on paper', '2026-10-09', 25, 'marked', 'homework', '2026-10-11'),
+    ('A paper waiting', '2026-12-16', 45, 'ready', 'sitting', NULL)");
+$pdo = null;
+$old = new Store($oldPath);
+check('a version 17 database is brought to 18', $old->meta('schema_version'), '18');
+$typed = [];
+foreach ($old->listExamTests([]) as $t) {
+    $typed[$t['name']] = [$t['typed'], exam_is_typed($t)];
+}
+check('a sheet still out becomes typed', $typed['Still out'], [true, true]);
+check('one already handed in stays a paper sheet', $typed['Handed in on paper'], [false, false]);
+check('and so does a marked one', $typed['Marked on paper'], [false, false]);
+check('a sitting is typed whatever the column says', $typed['A paper waiting'], [false, true]);
+unset($old);
+@unlink($oldPath);
+@unlink($oldPath . '-wal');
+@unlink($oldPath . '-shm');
 
 echo "\n";
 if ($failures > 0) {

@@ -334,8 +334,9 @@ it is made, and the test is reported as it then stands. Re-tag anything swapped 
 
 ## A homework sheet, when asked
 
-The parent may ask this project for a **homework** rather than a paper: the same bank, on paper,
-by a due date. `tracker_exam_schedule_test(mode: "homework", name, scheduled_for: <the day it
+The parent may ask this project for a **homework** rather than a paper: the same bank, typed
+into the sheet with no timer, by a due date (`on_paper: true` only if he asks for a handwritten
+sheet). `tracker_exam_schedule_test(mode: "homework", name, scheduled_for: <the day it
 is set>, due_on, duration_minutes: <the guide she reads, 5-180>, instructions, sections)` — no
 `block_key`, one unmarked sheet per subject per due date. Write and vet the questions to the
 checklist exactly as for a paper, tagged `hw:<due_on>`; the service keeps them from ever being
@@ -343,17 +344,15 @@ drawn into a Wednesday paper (a question is met once). Two differences from a pa
 purpose:
 
 - The **instructions are hers to read on the sheet**, so they may say why it was set, in one
-  plain sentence, then the rules (on paper, by hand; no calculator or notes; about N minutes
-  with a visible timer; every line of working; the safe first line) and what to do when done
-  (open the Homework project, upload a photo of every page there and press Handed in: it is
-  marked straight away). No `why:` tags are needed; the sheet
-  carries its reason.
+  plain sentence, then the rules (type your answers into the sheet; no calculator or notes;
+  about N minutes with a visible timer; every line of working in the Working box; the safe
+  first line) and what to do when done (press Hand in at the bottom of the sheet: it is marked
+  straight away). No `why:` tags are needed; the sheet carries its reason.
 - **Nothing is hidden**: the questions show at `/exam/<id>` from `scheduled_for`. Do not set a
   sheet from questions the weekly build is counting on.
 
-Marking a homework is `homework-session`'s, in her Homework project, from the photographs she
-uploads at hand-in (`gcse-progress-tracker/references/homework.md`); this project does not mark
-it. The unattended
+Marking a homework is `homework-session`'s, in her Homework project, from what she typed, at
+hand-in (`gcse-progress-tracker/references/homework.md`); this project does not mark it. The unattended
 build never sets homework: a sheet is a decision made on a loose end the parent has read.
 
 ## Keeping the bank healthy

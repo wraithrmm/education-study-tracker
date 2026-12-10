@@ -642,7 +642,8 @@ function mcp_no_such_block(int $key, string $date): string
  * The homework she owes, as lines for tracker_today: set or handed in and
  * not yet marked, oldest due first, with its page. Empty when nothing is
  * out. A sheet past its due date is OVERDUE; one handed in is READY FOR
- * MARKING from the photographs.
+ * MARKING, from what she typed or, for a sheet set on paper, from the
+ * photographs.
  *
  * @return array<int,string>
  */
@@ -657,7 +658,9 @@ function mcp_homework_lines(Store $store, string $date): array
         $lines[] = "- #{$hw['id']} {$hw['name']} — due {$hw['due_on']}"
             . ($hw['due_on'] === $date ? ' (today)' : '')
             . ', set ' . $hw['scheduled_for'] . ' · ' . exam_status_word($hw)
-            . ($hw['status'] === 'closed' ? ' — READY FOR MARKING from the photographs (parent\'s project)' : '')
+            . ($hw['status'] === 'closed' ? (exam_is_typed($hw)
+                ? ' — READY FOR MARKING from her typed answers'
+                : ' — READY FOR MARKING from the photographs she uploads in her Homework project') : '')
             . ($hw['status'] === 'ready' && $hw['due_on'] < $date ? ' — OVERDUE' : '')
             . " · /exam/{$hw['id']}";
     }
@@ -3176,7 +3179,7 @@ function mcp_call_tool(Store $store, string $name, array $a): array
                         }
                         $line .= ': ' . implode(' · ', $bits);
                     } elseif ($hw['status'] === 'closed') {
-                        $line .= ' — READY FOR MARKING from the photographs';
+                        $line .= exam_is_typed($hw) ? ' — READY FOR MARKING from her typed answers' : ' — READY FOR MARKING from the photographs';
                     } elseif ($hw['due_on'] < tt_today()) {
                         $line .= ' — OVERDUE, nothing handed in';
                     }

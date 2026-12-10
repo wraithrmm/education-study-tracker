@@ -131,6 +131,61 @@ Array.prototype.forEach.call(root.querySelectorAll('.hw-tick input'),function(c)
 JS;
 
 /**
+ * The typed sheet's script. A homework has no timer and no token: the boxes
+ * save as she types (debounced), on an interval, and on the way out of the
+ * page with a beacon, so she can stop and come back on another day or
+ * another device and find her answers where she left them. Nothing lives in
+ * browser storage. A 409 means the sheet has been handed in since the page
+ * was opened, and the page reloads into the handed-in view.
+ */
+const HOMEWORK_TYPE_JS = <<<'JS'
+(function(){
+var root=document.getElementById('hwsheet');if(!root||root.getAttribute('data-typed')!=='1')return;
+var url=root.getAttribute('data-answer-url');
+var saveEl=document.querySelector('.hw-save'),live=document.querySelector('.hw-live');
+var locked=false,dirty={},timers={},spent={},active=null,activeSince=null;
+var qs=Array.prototype.slice.call(root.querySelectorAll('.ex-q'));
+qs.forEach(function(q){spent[q.getAttribute('data-q')]=+(q.getAttribute('data-spent')||0);});
+function pad(n){return (n<10?'0':'')+n;}
+function q(id){return root.querySelector('.ex-q[data-q="'+id+'"]');}
+function val(id,cls){var el=q(id).querySelector('textarea.'+cls);return el?el.value:'';}
+function answered(id){return val(id,'answer').trim()!=='';}
+function tickSpent(){if(active!==null&&activeSince!==null){var t=Date.now();spent[active]+=(t-activeSince)/1000;activeSince=t;}}
+function paint(){var n=0;qs.forEach(function(el){var a=answered(el.getAttribute('data-q'));if(a)n++;el.classList.toggle('is-done',a);});
+  if(live)live.textContent=n+' of '+qs.length+' answered. Answers save as you type.';}
+function payload(ids){tickSpent();return JSON.stringify({answers:ids.map(function(id){
+  return {question_id:+id,answer:val(id,'answer'),working:val(id,'working'),flagged:false,time_spent_seconds:Math.round(spent[id]||0)};})});}
+function allIds(){return qs.map(function(el){return el.getAttribute('data-q');});}
+function send(body){return fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:body,keepalive:true});}
+function flush(sync){var ids=Object.keys(dirty);if(!ids.length||locked)return Promise.resolve();dirty={};
+  var body=payload(ids);
+  if(sync&&navigator.sendBeacon){navigator.sendBeacon(url,new Blob([body],{type:'application/json'}));return Promise.resolve();}
+  return send(body).then(function(r){
+      if(r.status===409){locked=true;if(saveEl)saveEl.textContent='handed in';setTimeout(function(){location.reload();},800);return;}
+      if(!r.ok)throw new Error('save');
+      if(saveEl){var d=new Date();saveEl.textContent='saved '+pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());}})
+    .catch(function(){ids.forEach(function(id){dirty[id]=true;});if(saveEl)saveEl.textContent='not saved — retrying';});}
+function schedule(id){dirty[id]=true;paint();if(saveEl)saveEl.textContent='saving…';
+  if(timers[id])clearTimeout(timers[id]);timers[id]=setTimeout(function(){delete timers[id];flush(false);},1500);}
+root.addEventListener('input',function(e){var el=e.target.closest('.ex-q');if(!el||locked)return;schedule(el.getAttribute('data-q'));});
+root.addEventListener('focusin',function(e){var el=e.target.closest('.ex-q');tickSpent();if(el){active=el.getAttribute('data-q');activeSince=Date.now();}else{active=null;activeSince=null;}});
+document.addEventListener('visibilitychange',function(){if(document.hidden){tickSpent();activeSince=null;flush(true);}else if(active!==null){activeSince=Date.now();}});
+window.addEventListener('pagehide',function(){tickSpent();flush(true);});
+var finish=document.querySelector('.hw-finish form');
+if(finish){finish.addEventListener('submit',function(e){e.preventDefault();if(locked)return;
+  var blanks=allIds().filter(function(id){return !answered(id);}).length;
+  if(blanks>0&&!confirm(blanks+' question'+(blanks===1?' is':'s are')+' still blank. A blank scores nothing — hand in anyway?'))return;
+  if(!confirm('Hand in now? It is marked as it stands and cannot be changed afterwards.'))return;
+  locked=true;tickSpent();
+  send(payload(allIds())).then(function(r){if(!r.ok&&r.status!==409)throw new Error('save');finish.submit();})
+    .catch(function(){locked=false;if(saveEl)saveEl.textContent='not saved — check the connection, then hand in again';});});}
+/* Every 20 s: retry anything a failed save left dirty. */
+setInterval(function(){flush(false);},20000);
+paint();
+})();
+JS;
+
+/**
  * The sitting's script. Plain JavaScript, no library. The clock is the
  * server's: the page carries the deadline and the server's now, keeps the
  * offset, and re-reads the server's now on every save, so a laptop that
@@ -260,8 +315,8 @@ function render_exam_index(Store $store, bool $isParent): string
     $tests = $store->listExamTests(['limit' => 60]);
     $body  = '<header><div><p class="kicker"><a href="/">← This week</a></p><h1>Exam practice</h1>'
         . '<p><small>A timed paper in exam conditions, once a week. The questions stay hidden until you press Start; '
-        . 'the timer runs from then and cannot be paused. Homework set on paper is listed here too, with its due date: '
-        . 'open the sheet, do it by hand, photograph every page and hand them in.</small></p></div>'
+        . 'the timer runs from then and cannot be paused. Homework is listed here too, with its due date: '
+        . 'open the sheet, type your answers into it and hand it in.</small></p></div>'
         . ($isParent ? '<div><p class="tt-signin"><small><a href="/exam/bank">Question bank</a> · <a href="/">board</a></small></p></div>' : '')
         . '</header>';
     if (!$tests) {
@@ -313,18 +368,22 @@ function render_exam_test(Store $store, array $test, bool $isParent): string
 
 /**
  * /exam/{id} for a homework, in every state. The questions are on the page
- * from the day it is set — the page is the sheet she works from, on paper —
- * under the instructions, with a tick per question that lives in her
- * browser only. Handed in: the same sheet, waiting for marks. Marked: each
- * question with its score, what the marker read off her page, and the
- * feedback line. The parent additionally sees the scheme, the model answer,
- * the marker's note and the bank line, through the same gate as a paper.
+ * from the day it is set, under the instructions, each with an answer box
+ * (and a working box in maths and computer science) that saves as she
+ * types; there is no timer, and she can come back to it until she presses
+ * Hand in. Handed in: the same sheet with her answers, read-only, waiting
+ * for marks. Marked: each question with its score, her answer and the
+ * feedback line. A sheet set on paper has no boxes: a tick per question
+ * that lives in her browser only, and once marked, what the marker read off
+ * her page. The parent additionally sees the scheme, the model answer, the
+ * marker's note and the bank line, through the same gate as a paper.
  */
 function hw_render(Store $store, array $t, array $names, bool $isParent): string
 {
     $id      = (int) $t['id'];
     $status  = (string) $t['status'];
     $marked  = $status === 'marked';
+    $typed   = exam_is_typed($t);
     $today   = tt_today();
     $overdue = $status === 'ready' && (string) $t['due_on'] < $today;
     $sub     = 'set ' . h(tt_pretty((string) $t['scheduled_for'])) . ' · due <span class="hw-due">' . h(tt_pretty((string) $t['due_on'])) . '</span> · '
@@ -353,8 +412,26 @@ function hw_render(Store $store, array $t, array $names, bool $isParent): string
             $body .= '<div class="flag">' . h((string) $t['note']) . '</div>';
         }
     } elseif ($status === 'closed') {
-        $body .= '<div class="flag">Handed in ' . h(tt_pretty(tt_local((string) $t['closed_at'])[0]))
-            . '. Dad marks it from your photographs; the marks and feedback appear here once it is marked.</div>';
+        $body .= '<div class="flag">Handed in ' . h(tt_pretty(tt_local((string) $t['closed_at'])[0])) . '. '
+            . ($typed
+                ? 'Your answers are below as you handed them in. The marks and feedback appear here once it is marked.'
+                : 'It is marked from your photographs: upload them in your Homework project. The marks and feedback appear here once it is marked.')
+            . '</div>';
+    } elseif ($typed) {
+        $body .= '<div class="ex-front hw-front"><h2>Before you start</h2>';
+        if ($t['instructions']) {
+            $body .= '<div class="instr">' . h((string) $t['instructions']) . '</div>';
+        }
+        $body .= '<ul><li><b>Type your answers in the boxes.</b> They save as you type, so you can stop and come back, today or another day.</li>'
+            . '<li>Maths and computer science have a <b>Working</b> box. Put every line of working there: the marks are for the lines.</li>'
+            . '<li>About <b>' . h(exam_minutes_word($t['duration_minutes'])) . '</b>. Set a timer you can see.</li>'
+            . '<li>Never leave a box empty. If a question looks hard, type the first line anyway.</li>'
+            . '<li>When you finish, press <b>Hand in</b> at the bottom. It is marked as it stands and cannot be changed afterwards.</li></ul>';
+        $body .= '</div>';
+        if ($overdue) {
+            $body .= '<div class="hw-overdue">This was due ' . h(tt_pretty((string) $t['due_on'])) . '. It still counts — finish it and hand it in.</div>';
+        }
+        $body .= '<div class="ex-bar hw-bar"><div class="ex-live hw-live" aria-live="polite">Answers save as you type.</div><span class="ex-save hw-save"></span></div>';
     } else {
         $body .= '<div class="ex-front hw-front"><h2>Before you start</h2>';
         if ($t['instructions']) {
@@ -363,23 +440,27 @@ function hw_render(Store $store, array $t, array $names, bool $isParent): string
         $body .= '<ul><li><b>On paper, by hand.</b> The page is the sheet; the work goes on paper.</li>'
             . '<li>About <b>' . h(exam_minutes_word($t['duration_minutes'])) . '</b>. Set a timer you can see.</li>'
             . '<li>Tick each question here when it is done. The ticks are yours and stay in this browser.</li>'
-            . '<li>When you finish, photograph every page and give the photos to Dad, then press <b>Handed in</b> at the bottom.</li></ul>';
+            . '<li>When you finish, press <b>Handed in</b> at the bottom, then upload a photo of every page in your Homework project: it is marked from them.</li></ul>';
         $body .= '</div>';
         if ($overdue) {
-            $body .= '<div class="hw-overdue">This was due ' . h(tt_pretty((string) $t['due_on'])) . '. It still counts — do it, photograph it, hand it in.</div>';
+            $body .= '<div class="hw-overdue">This was due ' . h(tt_pretty((string) $t['due_on'])) . '. It still counts — do it and hand it in.</div>';
         }
     }
 
-    $body .= '<div id="hwsheet" data-hw="' . $id . '">';
+    $body .= '<div id="hwsheet" data-hw="' . $id . '"'
+        . ($typed && $status === 'ready' ? ' data-typed="1" data-answer-url="/exam/' . $id . '/answer"' : '') . '>';
     foreach ($t['sections'] as $s) {
         $tot = exam_section_totals($s);
         $body .= '<section class="ex-section"><h2>' . h(ex_name($names, $s['subject']))
-            . ' <small>' . h(exam_marks_word($tot['max'])) . '</small></h2>';
+            . ' <small>' . h(exam_marks_word($tot['max']))
+            . ($typed && $status === 'ready' && $tot['minutes'] !== null ? ' · about ' . (int) $tot['minutes'] . ' min' : '') . '</small></h2>';
+        $working   = in_array($s['subject'], EXAM_WORKING_SUBJECTS, true);
         $attemptId = null;
         foreach ($s['questions'] as $q) {
             $a   = $q['answer'];
             $qid = (int) $q['id'];
-            $body .= '<div class="ex-q" data-q="' . $qid . '" id="q' . $qid . '"><div class="ex-qhead"><span class="qn">' . h($q['label']) . '</span>';
+            $body .= '<div class="ex-q" data-q="' . $qid . '" data-spent="' . (int) ($a['time_spent_seconds'] ?? 0)
+                . '" id="q' . $qid . '"><div class="ex-qhead"><span class="qn">' . h($q['label']) . '</span>';
             if ($marked && $a !== null && isset($a['score'])) {
                 $lost  = (float) $q['marks'] - (float) $a['score'];
                 $klass = $lost <= 0 ? 'full' : ((float) $a['score'] > 0 ? 'part' : 'none');
@@ -389,14 +470,33 @@ function hw_render(Store $store, array $t, array $names, bool $isParent): string
                     . ($q['time_guide_seconds'] ? ' · about ' . max(1, (int) round($q['time_guide_seconds'] / 60)) . ' min' : '') . '</span>';
             }
             $body .= '</div><div class="ex-text">' . exam_md($q['question_md']) . '</div>';
-            if ($status === 'ready') {
+            if ($status === 'ready' && $typed) {
+                if ($working) {
+                    $body .= '<label for="w' . $qid . '">Working</label>'
+                        . '<textarea class="working" id="w' . $qid . '" name="working[' . $qid . ']" rows="4">' . h((string) ($a['working'] ?? '')) . '</textarea>';
+                }
+                $body .= '<label for="a' . $qid . '">Answer</label>'
+                    . '<textarea class="answer" id="a' . $qid . '" name="answer[' . $qid . ']" rows="3">' . h((string) ($a['answer'] ?? '')) . '</textarea>';
+            } elseif ($status === 'ready') {
                 $body .= '<label class="hw-tick"><input type="checkbox" data-q="' . $qid . '"> Done</label>';
+            } elseif ($typed) {
+                // Handed in or marked: what she typed, as she left it.
+                if (exam_answer_blank($a)) {
+                    $body .= '<div class="ex-ans blank">' . (!empty($a['not_attempted']) ? 'Not attempted' : 'Left blank') . '</div>';
+                } else {
+                    $body .= '<div class="hw-wrote"><small>Your answer</small>' . h((string) $a['answer']) . '</div>';
+                }
+                if ($a !== null && !exam_is_blank($a['working'] ?? null)) {
+                    $body .= '<div class="ex-ans working">' . h((string) $a['working']) . '</div>';
+                }
             }
             if ($marked && $a !== null) {
-                if (!empty($a['not_attempted'])) {
-                    $body .= '<div class="ex-ans blank">Not attempted</div>';
-                } elseif (!exam_is_blank($a['answer'] ?? null)) {
-                    $body .= '<div class="hw-wrote"><small>What you wrote, as read from the photo</small>' . h((string) $a['answer']) . '</div>';
+                if (!$typed) {
+                    if (!empty($a['not_attempted'])) {
+                        $body .= '<div class="ex-ans blank">Not attempted</div>';
+                    } elseif (!exam_is_blank($a['answer'] ?? null)) {
+                        $body .= '<div class="hw-wrote"><small>What you wrote, as read from the photo</small>' . h((string) $a['answer']) . '</div>';
+                    }
                 }
                 if (!empty($a['student_feedback'])) {
                     $body .= '<div class="ex-fb">' . h((string) $a['student_feedback']) . '</div>';
@@ -427,9 +527,14 @@ function hw_render(Store $store, array $t, array $names, bool $isParent): string
     }
     $body .= '</div>';
 
-    if ($status === 'ready') {
+    if ($status === 'ready' && $typed) {
         $body .= '<div class="ex-finish hw-finish"><form method="post" action="/exam/' . $id . '/handin">'
-            . '<p>Finished? Photograph <b>every page</b> and give the photos to Dad. Then press this, so the record knows the sheet is in.</p>'
+            . '<p>Finished? Check every question has something typed, then hand in. It is marked as it stands; there is no getting it back.</p>'
+            . '<button type="submit">Hand in</button></form></div>';
+        $body .= '<script>' . HOMEWORK_TYPE_JS . '</script>';
+    } elseif ($status === 'ready') {
+        $body .= '<div class="ex-finish hw-finish"><form method="post" action="/exam/' . $id . '/handin">'
+            . '<p>Finished? Press this, so the record knows the sheet is in. Then upload a photo of <b>every page</b> in your Homework project.</p>'
             . '<button type="submit">Handed in</button></form></div>';
         $body .= '<script>' . HOMEWORK_TICK_JS . '</script>';
     }

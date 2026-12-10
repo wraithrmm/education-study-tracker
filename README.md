@@ -173,11 +173,11 @@ The second must return `401` with a `WWW-Authenticate: Bearer resource_metadata=
 | `tracker_exam_add_questions` | Bank exam-style questions with their mark schemes, tagged by subject and topic. Parent's project. |
 | `tracker_exam_list_questions` | The bank, one line per question. Parent's project. |
 | `tracker_exam_update_question` | Vet, edit or retire a question. Editable at any status; inside a test it is corrected in place. |
-| `tracker_exam_schedule_test` | Build one timed test from vetted questions, in subject sections, against the Wednesday block — or, in mode `homework`, set a sheet with a due date. |
+| `tracker_exam_schedule_test` | Build one timed test from vetted questions, in subject sections, against the Wednesday block — or, in mode `homework`, set a homework sheet with a due date, typed into the page (or `on_paper`). |
 | `tracker_exam_update_test` | Edit a booked test or homework (timer or guide, dates, block, instructions, questions), hand a homework in, or cancel it. Parent's project. |
 | `tracker_exam_list_tests` | Every test and homework with its status — the one waiting for her, the sheet she owes, the one awaiting marking. |
-| `tracker_exam_get_test` | One test in full: her answers, timing and flags, with the schemes once the sitting is over; a homework's sheet and transcriptions. |
-| `tracker_exam_mark_test` | Mark a sat test, or a homework from the photographs: scores and feedback per question, one `check` attempt per subject. |
+| `tracker_exam_get_test` | One test in full: her answers, timing and flags, with the schemes once the sitting is over; a homework's sheet, and once handed in, what she typed into it. |
+| `tracker_exam_mark_test` | Mark a sat test or a handed-in homework from what she typed (a paper sheet from its photographs): scores and feedback per question, one `check` attempt per subject. |
 
 Every description leads with a `USE WHEN` line naming the situations that should trigger it, so the model reaches for a tool because the moment calls for it rather than inferring relevance from a description of mechanics.
 
@@ -529,20 +529,22 @@ in; the server closes the test at the deadline whether or not any page was
 open, and refuses a save more than ten seconds late. There is no pause and
 no extension.
 
-**Homework is the same bank on paper.** `tracker_exam_schedule_test` with
-`mode: "homework"` sets a sheet: vetted questions, a due date, a time guide,
-and instructions she is meant to read — why it was set, the rules, what to
-do when done. The page at `/exam/<id>` shows the questions from the day it is
-set, because the page is the sheet; she works on paper, ticks each question
-in her browser, photographs every page, hands the photos over and presses
-**Handed in**. Her Homework project (`homework-session`) opens on the sheet
-she owes and logs the sit-down, and every lesson names a sheet that is out
-in its first message. The parent marks from the photographs in the tracker chat with
-`tracker_exam_mark_test`, transcribing what she wrote and declaring any
-non-attempt; the attempt is coded `homework #<id>`, dated the hand-in day,
+**Homework is the same bank without the timer.** `tracker_exam_schedule_test`
+with `mode: "homework"` sets a sheet: vetted questions, a due date, a time
+guide, and instructions she is meant to read — why it was set, the rules,
+what to do when done. The page at `/exam/<id>` shows the questions from the
+day it is set, each with an answer box (and a working box in maths and
+computer science) that saves as she types. There is no Start and no clock:
+she comes back as often as she likes and presses **Hand in** when she is
+done, which shuts the boxes. Her Homework project (`homework-session`) opens
+on the sheet she owes, logs the sit-down and marks the sheet the moment it
+is handed in, from what she typed, with `tracker_exam_get_test` and
+`tracker_exam_mark_test`; every lesson names a sheet that is out in its
+first message. The attempt is coded `homework #<id>`, dated the hand-in day,
 and appears as an extra on that day, since the weekend has no blocks. No
-timer, no answer boxes, no `exam-skills` session. A question is met once,
-in a paper or a sheet, never both. `docs/exam-skills.md` §9 is the contract.
+`exam-skills` session. A question is met once, in a paper or a sheet, never
+both. `on_paper: true` sets the older kind of sheet, done by hand and marked
+from photographs. `docs/exam-skills.md` §9 and §10 are the contract.
 
 **Marking writes attempts.** In her exam-practice project she says the test
 is ready for marking. `tracker_exam_get_test` gives every answer beside its

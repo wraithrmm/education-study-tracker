@@ -9,7 +9,7 @@ to §7 and shipped as files under `skills/` in this repository, to be uploaded t
 the skills plugin by hand; the rest of the pack lives with the skills.
 
 Written against schema step 14 and the `mcp.php` tool set as of this change;
-§9 adds homework mode, schema step 16.
+§9 adds homework mode, schema step 16. §10 makes homework typed, schema step 18.
 
 ## 0. Implementation notes — where the service decided
 
@@ -401,3 +401,61 @@ with no `block_key` — `unfinished` when she stops before hand-in, which the
 marking session resolves. The subject tutor skills name a `set` sheet in
 their first message (`references/timetable.md`, "Opening") and never work
 its questions.
+
+## 10. Typed homework — schema step 18
+
+Parent decision, 10 December 2026: homework is answered in the exam system
+like a test, not on paper, and it is marked from what she typed without
+waiting for anyone to read photographs. §9 stands for a sheet set on paper;
+this section is what a homework is by default from step 18.
+
+**Data.** `exam_tests.typed` (INTEGER, default 0). `addExamTest` sets it for
+every homework unless the tool passes `on_paper: true`; it means nothing on a
+sitting, which is always typed (`exam_is_typed()`). The migration sets it on
+every homework still `ready`, so sheets that were out on the day got their
+boxes; sheets already handed in or marked were done on paper and stay
+`typed = 0`. No new table: her answers go in `exam_answers`, as a sitting's
+do.
+
+**The page.** `hw_render` shows, on a `ready` typed sheet, an Answer box per
+question and a Working box in `EXAM_WORKING_SUBJECTS`, a sticky save line, and
+**Hand in**. `HOMEWORK_TYPE_JS` saves as she types (debounced 1.5 s), every
+20 s, and with a beacon on the way out; a reload gets the answers back from
+the server, so she can stop and continue on another day or device. There is
+no timer, no nav strip and no flag. Hand in confirms twice (blanks, then
+"cannot be changed"), saves every box, and posts `/exam/<id>/handin`.
+Handed in or marked, the same page shows her answers read-only.
+
+**The writes.** `POST /exam/<id>/answer` on a homework is guarded by
+`exam_guard_homework_write()`: it must be a typed homework and `ready`. There
+is no token, because there is no Start to issue one; the trust is the one the
+hand-in button already ran on: anyone with the link. The board is public and
+lists the sheets that are out, so a visitor who found it could type into a
+sheet or hand it in. That is accepted for now, as it was for the hand-in; a
+student sign-in is the fix if it is ever needed. After the hand-in every
+write is a 409 and the page reloads into the closed view.
+
+**The tools.**
+- `tracker_exam_schedule_test` — `on_paper` (homework only, default false).
+- `tracker_exam_update_test` — `fields.on_paper` on a set homework; switching
+  to paper is refused once any box has text. `hand_in` is unchanged.
+- `tracker_exam_get_test` — while set: questions only, neither her answers so
+  far nor (without `include_bank`) the schemes. Handed in: every answer, its
+  working, time and blanks, with the schemes, as for a sitting.
+- `tracker_exam_mark_test` — refuses a typed homework that is still set (her
+  answers may not be finished; a paper sheet is still handed in by the call).
+  Refuses an `answer` transcription for a question she typed. An empty box is
+  a blank; `not_attempted` is for a typed non-attempt. The attempt's note
+  says "typed on the sheet".
+- `tracker_exam_list_tests`, `tracker_today`, `tracker_week_report` — "READY
+  FOR MARKING from her typed answers"; a paper sheet is labelled `on paper`.
+
+**Skills.** `homework-session` marks at hand-in in her Homework project and
+never asks for her answers in the chat; `references/homework.md` is the
+contract; the daily "Mark Paige's homework" task marks any sheet handed in
+and left unmarked, and adjudicates.
+
+**Known limits.** Handwriting is not practised here any more: the Tuesday
+timed handwritten block is where that lives. Diagrams cannot be typed, as in
+a sitting. Time per question is what the page measured while a box had focus,
+across every sit-down.
