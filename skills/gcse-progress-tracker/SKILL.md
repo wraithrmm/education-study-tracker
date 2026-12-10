@@ -203,16 +203,20 @@ code alone.
 
 A loose end the week left on a taught topic can be set as **homework**: four to six bank
 questions on a sheet at `/exam/<id>`, done on paper over a weekend, handed in as photographs and
-marked from them in this project. It is the Wednesday paper's bank and marking without the
+marked from them **in her Homework project at hand-in** (`homework-session`; parent decision
+10 Dec 2026: the parent does not mark). It is the Wednesday paper's bank and marking without the
 sitting — `tracker_exam_schedule_test(mode: "homework", due_on, …)`, then
 `tracker_exam_mark_test` from the photographs, then one subject session per sheet with no
 `block_key`, no `duration_minutes` and no `exam-skills` session. `references/homework.md` has
 the five calls to set one, the marking shape, and how it is adjudicated: under the paper table
 above, with evidence lines beginning `adjudicated homework #<id> Q<label>:`. `tracker_today`
 and the `HOMEWORK` block of `tracker_week_report` say what is out, overdue, or ready for marking.
-She does the sheet in her own Homework project, where `homework-session` opens on it and logs
-the sit-down; a sit-down that stopped before hand-in leaves an UNFINISHED item that the marking
-session resolves.
+She does the sheet in her own Homework project, where `homework-session` opens on it, logs the
+sit-down and marks it from the photographs she uploads there; a sit-down that stopped before
+hand-in leaves an UNFINISHED item that the marking session resolves. This project sets the
+sheets, adjudicates the marked ones (the daily "Mark Paige's homework" task does it the same
+day; the Friday review picks up anything it missed), and marks a sheet itself only when the
+photographs arrive here or by email instead.
 
 ### Where the bar sits depends on how the subject is marked
 

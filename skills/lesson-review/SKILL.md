@@ -53,11 +53,14 @@ Add, before writing:
 - `tracker_list_practice(subject, since: <this week's Monday>)` when a retrieval block ran
   this week and its items bear on section 6.
 
-**A homework sit-down** (`homework-session`) is reviewed on process only. The sheet is unmarked
-and its answers were not checked, so the tally is questions written of the total by her count,
-blanks named, and help asked for; `progress[]`, `errors[]` and `retention` carry only what a
-different example taught beside the sheet showed, never a judgement of a sheet answer, and
-`missing_evidence` says the marks are owed from the parent's marking.
+**A homework sit-down** (`homework-session`) is reviewed on process only. Its answers were not
+checked while she worked, so the tally is questions written of the total by her count, blanks
+named, and help asked for; `progress[]`, `errors[]` and `retention` carry only what a different
+example taught beside the sheet showed, never a judgement of a sheet answer, and
+`missing_evidence` says where the marks are: in the marking sessions logged at hand-in, or
+still owed if the sheet was not handed in. **The marking session** `homework-session` logs per
+subject once the sheet is marked is reviewed like a marked paper: each lost mark typed, with
+`missing_evidence` naming what an untimed sheet could not show.
 
 Then, in this order:
 

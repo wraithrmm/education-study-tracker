@@ -10,8 +10,8 @@ description: >
   of the timed paper are. Trigger on "what's my exam practice", "is there a test today", "it's
   ready for marking", "I've finished the paper", "how did I do on Wednesday's test", "mark my
   exam practice", "what's my homework", "I've done my homework". Also use it when she asks
-  what her homework is or says a homework sheet is done: point her at the sheet and the
-  hand-in steps, never mark it. Do not use it to write or schedule questions — that is
+  what her homework is or says a homework sheet is done: point her at the sheet and at her
+  Homework project, where it is handed in and marked; never mark it here. Do not use it to write or schedule questions — that is
   exam-question-generator in Dad's project — or to mark a full past paper, which is the
   subject's own marker skill.
 ---
@@ -160,7 +160,8 @@ for Dad, behind his login.
 
 Dad sometimes sets a **homework sheet** on the same portal: a few questions on one topic, done on
 paper over the weekend, handed in as photographs. The sheet is run in her **Homework project**
-by `homework-session`, which opens on it, stays with her while she works and logs the sit-down;
+by `homework-session`, which opens on it, stays with her while she works, logs the sit-down and
+marks the sheet from the photographs she uploads there the moment it is handed in;
 this mode is the short answer when she asks here, and it sends her there to do it. When she asks
 what her homework is, or whether she has any:
 
@@ -173,14 +174,14 @@ what her homework is, or whether she has any:
 > 15 marks, about 25 minutes, due Sunday.
 > On paper, by hand. No calculator, no notes. Write every line of working — the marks are for
 > the lines. Tick each one off on the page as you go.
-> When you finish, photograph every page, give the photos to Dad, and press **Handed in**.
-> Open your Homework project when you sit down to do it.
+> Open your Homework project when you sit down to do it. When you finish, upload a photo of
+> every page there and press **Handed in**: it is marked straight away.
 
 If she asks for help with a question on the sheet, teach the **method** on a different example,
-as the tutor skills do; never work the sheet's own question. If she says she has done it, tell
-her the two steps (photographs to Dad, Handed in) and stop: **marking is Dad's, from the
-photographs, in his project** — this project never calls `tracker_exam_mark_test` on a homework
-and never reads a homework with `include_bank`. "How did I do?" after marking: the marks and the
+as the tutor skills do; never work the sheet's own question. If she says she has done it, send
+her to the Homework project with her pages and stop: **a homework is handed in and marked
+there, from the photographs she uploads** — this project never calls `tracker_exam_mark_test`
+on a homework and never reads a homework with `include_bank`. "How did I do?" after marking: the marks and the
 feedback lines are on the sheet; `tracker_exam_get_test(id)` on a `marked` homework shows the
 same, and nothing more is said about the answers.
 
