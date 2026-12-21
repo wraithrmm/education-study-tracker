@@ -179,6 +179,11 @@ oauth_sweep_expired($store);
 
 // ---- request ------------------------------------------------------------
 
+// The host adds a two-day max-age and Expires to every response, including
+// the OAuth discovery documents, the 401 challenge and MCP replies. Any of
+// those served stale breaks the connector's sign-in, and none is cacheable.
+header('Cache-Control: no-store');
+
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $path   = rtrim(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/', '/');
 if ($path === '') {
