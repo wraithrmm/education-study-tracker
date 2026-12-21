@@ -184,6 +184,13 @@ oauth_sweep_expired($store);
 // those served stale breaks the connector's sign-in, and none is cacheable.
 header('Cache-Control: no-store');
 
+// Claude's connector gateway pools connections and reuses them; the host drops
+// idle ones after a few seconds. A request sent down a connection the host has
+// just closed never reaches Apache and comes back to Claude as a 502, which is
+// how about half of all tool calls were failing with nothing in any log. One
+// fresh connection per request costs a TLS handshake and removes the race.
+header('Connection: close');
+
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $path   = rtrim(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/', '/');
 if ($path === '') {
